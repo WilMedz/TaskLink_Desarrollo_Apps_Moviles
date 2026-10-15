@@ -1,0 +1,62 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace 'com.example.tasklink'
+    compileSdk 37
+
+    defaultConfig {
+        applicationId "com.example.tasklink"
+        minSdk 26
+        targetSdk 37
+        versionCode 1
+        versionName "1.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+
+    buildFeatures {
+        viewBinding true
+    }
+}
+
+dependencies {
+    // Ya declaradas y gestionadas por el Version Catalog (no las repitas abajo)
+    implementation libs.activity.ktx
+    implementation libs.appcompat
+    implementation libs.constraintlayout
+    implementation libs.material
+
+    testImplementation libs.junit
+    androidTestImplementation libs.espresso.core
+    androidTestImplementation libs.ext.junit
+
+    // Otras librerías (con versiones actualizadas recomendadas)
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+
+    // Arquitectura (ViewModel y LiveData actualizados)
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.11.0'
+    implementation 'androidx.lifecycle:lifecycle-livedata:2.11.0'
+
+    // Red (Retrofit y OkHttp actualizados)
+    implementation 'com.squareup.retrofit2:retrofit:3.0.0'
+    implementation 'com.squareup.retrofit2:converter-gson:3.0.0'
+    implementation 'com.squareup.okhttp3:logging-interceptor:5.5.0'
+
+    // Seguridad
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+}

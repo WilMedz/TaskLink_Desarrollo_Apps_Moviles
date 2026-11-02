@@ -1,23 +1,75 @@
-package com.example.tasklink.ui.auth; // Actualiza el paquete según tu estructura de carpetas
+package com.example.tasklink.ui.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
+
 
 import com.example.tasklink.databinding.ActivityLoginBinding;
-// Importa tu MainActivity u otras pantallas si es necesario:
-// import com.example.tasklink.MainActivity;
+
+import com.example.tasklink.TaskLinkApp;
+import com.example.tasklink.util.Resource;
+import com.example.tasklink.util.RoleRouter;
+import com.example.tasklink.viewmodel.AuthViewModel;
 
 public class LoginActivity extends AppCompatActivity {
 
     private ActivityLoginBinding binding;
+    private AuthViewModel authViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         binding = ActivityLoginBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        authViewModel = new ViewModelProvider(this)
+                .get(AuthViewModel.class);
+
+        authViewModel.getLogin().observe(this, resultado -> {
+            if (resultado == null) return;
+
+            boolean cargando = resultado.status == Resource.Status.LOADING;
+
+            binding.progress.setVisibility(
+                    cargando ? View.VISIBLE : View.GONE
+            );
+            binding.btnIngresar.setEnabled(!cargando);
+
+            if (resultado.status == Resource.Status.ERROR) {
+                binding.tilClave.setError(resultado.message);
+                authViewModel.limpiar();
+                return;
+            }
+
+            if (resultado.status == Resource.Status.SUCCESS
+                    && resultado.data != null) {
+
+                Intent destino = RoleRouter.intentFor(
+                        this,
+                        resultado.data.rol
+                );
+
+                if (destino == null) {
+                    TaskLinkApp.get().storage().clear();
+                    binding.tilClave.setError(
+                            "Tu cuenta no tiene un rol reconocido."
+                    );
+                    authViewModel.limpiar();
+                    return;
+                }
+
+                destino.addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                | Intent.FLAG_ACTIVITY_CLEAR_TASK
+                );
+
+                startActivity(destino);
+                finish();
+            }
+        });
 
         binding.btnIngresar.setOnClickListener(v -> validarYIngresar());
     }
@@ -38,8 +90,7 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        binding.progress.setVisibility(View.VISIBLE);
-        // Aquí luego se llamará al AuthRepository (Retrofit)
+        authViewModel.login(usuario, clave);
     }
 
     @Override

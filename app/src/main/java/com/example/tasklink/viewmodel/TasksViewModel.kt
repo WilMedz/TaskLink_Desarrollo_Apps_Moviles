@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.example.tasklink.domain.TaskFilter
+import com.example.tasklink.domain.filterTasks
+
+
 
 data class TasksUiState(
     val title: String = "",
@@ -27,8 +31,17 @@ data class TasksUiState(
     val tasks: List<AcademicTask> = emptyList(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
-    val message: String? = null
-)
+    val message: String? = null,
+    val selectedFilter: TaskFilter = TaskFilter.ALL,
+    val referenceDate: LocalDate = LocalDate.now()
+) {
+    val visibleTasks: List<AcademicTask>
+        get() = filterTasks(
+            tasks = tasks,
+            filter = selectedFilter,
+            referenceDate = referenceDate
+        )
+}
 
 class TasksViewModel(
     private val repository: TaskRepository
@@ -52,10 +65,12 @@ class TasksViewModel(
                     _uiState.update { state ->
                         state.copy(
                             tasks = tasks,
-                            isLoading = false
+                            isLoading = false,
+                            referenceDate = LocalDate.now()
                         )
                     }
                 }
+
         }
     }
 
@@ -183,4 +198,17 @@ class TasksViewModel(
             }
         }
     }
+
+
+    fun selectFilter(filter: TaskFilter) {
+        _uiState.update {
+            it.copy(
+                selectedFilter = filter,
+                referenceDate = LocalDate.now()
+            )
+        }
+    }
+
+
+
 }

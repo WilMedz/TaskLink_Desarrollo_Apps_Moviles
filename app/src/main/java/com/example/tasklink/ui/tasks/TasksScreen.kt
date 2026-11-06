@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.local.room.TaskLinkDatabase
 import com.example.tasklink.data.repository.LocalTaskRepository
+import com.example.tasklink.domain.TaskFilter
 import com.example.tasklink.viewmodel.TasksViewModel
 
 @Composable
@@ -47,6 +50,7 @@ fun TasksScreen() {
     )
 
     val state by tasksViewModel.uiState.collectAsStateWithLifecycle()
+    val visibleTasks = state.visibleTasks
 
     LazyColumn(
         modifier = Modifier
@@ -75,8 +79,8 @@ fun TasksScreen() {
                 singleLine = true,
                 isError = state.titleError != null,
                 supportingText = {
-                    state.titleError?.let {
-                        Text(it)
+                    state.titleError?.let { error ->
+                        Text(error)
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -132,18 +136,39 @@ fun TasksScreen() {
             }
         }
 
+        item {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = TaskFilter.entries.toList(),
+                    key = { it.name }
+                ) { filter ->
+                    FilterChip(
+                        selected = state.selectedFilter == filter,
+                        onClick = {
+                            tasksViewModel.selectFilter(filter)
+                        },
+                        label = {
+                            Text(filter.label)
+                        }
+                    )
+                }
+            }
+        }
+
         if (state.isLoading) {
             item {
                 CircularProgressIndicator()
             }
-        } else if (state.tasks.isEmpty()) {
+        } else if (visibleTasks.isEmpty()) {
             item {
-                Text("Todavía no hay tareas registradas.")
+                Text("No hay tareas para este filtro.")
             }
         }
 
         items(
-            items = state.tasks,
+            items = visibleTasks,
             key = { it.id }
         ) { task ->
             Card(

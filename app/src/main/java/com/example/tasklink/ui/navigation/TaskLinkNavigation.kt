@@ -20,7 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.tasklink.ui.tasks.TasksScreen
-
+import com.example.tasklink.ui.profile.ProfileScreen
 
 private enum class AppDestination(
     val route: String,
@@ -95,10 +95,7 @@ fun TaskLinkNavigation() {
             }
 
             composable(AppDestination.PROFILE.route) {
-                SectionScreen(
-                    title = "Perfil",
-                    description = "Las preferencias se implementarán aquí."
-                )
+                ProfileScreen()
             }
         }
     }

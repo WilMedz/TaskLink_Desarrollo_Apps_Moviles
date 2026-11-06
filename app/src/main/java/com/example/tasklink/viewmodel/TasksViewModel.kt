@@ -7,6 +7,8 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 
 data class TaskDraft(
     val id: String = UUID.randomUUID().toString(),
@@ -45,15 +47,20 @@ class TasksViewModel : ViewModel() {
 
         val titleError = when {
             cleanTitle.isBlank() -> "Ingresa el título."
-            cleanTitle.length > 120 -> "Usa un máximo de 120 caracteres."
+            cleanTitle.length > 120 -> "Ingresa máximo 120 caracteres."
             else -> null
         }
 
         val parsedDate = try {
-            LocalDate.parse(current.dueDate.trim())
+            LocalDate.parse(
+                current.dueDate.trim(),
+                DateTimeFormatter.ISO_LOCAL_DATE
+                    .withResolverStyle(ResolverStyle.STRICT)
+            )
         } catch (_: DateTimeParseException) {
             null
         }
+
 
         val dueDateError = when {
             parsedDate == null -> "Ingresa una fecha válida: AAAA-MM-DD."

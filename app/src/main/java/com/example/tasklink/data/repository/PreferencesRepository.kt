@@ -1,6 +1,8 @@
 package com.example.tasklink.data.repository
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -11,10 +13,13 @@ private val Context.userPreferencesDataStore by preferencesDataStore(
     name = "user_preferences"
 )
 
-class PreferencesRepository(context: Context) {
+class PreferencesRepository(
+    private val dataStore: DataStore<Preferences>
+) {
 
-    private val dataStore =
+    constructor(context: Context) : this(
         context.applicationContext.userPreferencesDataStore
+    )
 
     val notificationsEnabled: Flow<Boolean> =
         dataStore.data.map { preferences ->
@@ -32,5 +37,3 @@ class PreferencesRepository(context: Context) {
             booleanPreferencesKey("notifications_enabled")
     }
 }
-
-//la preferencia tiene valor actrivado por defecto, el datastore, solo se crea una vez mediante la extension de context

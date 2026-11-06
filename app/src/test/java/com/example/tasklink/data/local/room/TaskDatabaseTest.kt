@@ -41,7 +41,9 @@ class TaskDatabaseTest {
             context,
             TaskLinkDatabase::class.java,
             databaseName
-        ).build()
+        )
+            .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+            .build()
     }
 
     @After
@@ -205,7 +207,108 @@ class TaskDatabaseTest {
         )
     }
 
+    @Test
+    fun schedule_canBeSavedWithExistingCourseAndSection() = runBlocking {
+        database.academicCatalogDao().insertCourse(
+            CourseEntity(
+                id = "course-1",
+                name = "Matemática"
+            )
+        )
 
+        database.academicCatalogDao().insertSection(
+            SectionEntity(
+                id = "section-1",
+                name = "A",
+                grade = "Primero de secundaria"
+            )
+        )
 
+        val block = ScheduleEntity(
+            id = "block-1",
+            courseId = "course-1",
+            sectionId = "section-1",
+            dayOfWeek = 1,
+            startTime = "08:00",
+            endTime = "09:00"
+        )
+
+        database.scheduleDao().insert(block)
+
+        val savedBlocks = database.scheduleDao()
+            .observeBlocks()
+            .first()
+
+        assertEquals(listOf(block), savedBlocks)
+    }
+
+    @Test
+    fun migrationFromVersion1_preservesExistingTask() = runBlocking {
+        database.close()
+        context.deleteDatabase(databaseName)
+
+        // Prepara el esquema de tareas de la versión 1.
+        val oldDatabase = context.openOrCreateDatabase(
+            databaseName,
+            Context.MODE_PRIVATE,
+            null
+        )
+
+        try {
+            oldDatabase.execSQL(
+                """
+            CREATE TABLE `tasks` (
+                `id` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `dueDate` TEXT NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+            )
+
+            oldDatabase.execSQL(
+                """
+            INSERT INTO tasks (id, title, dueDate)
+            VALUES ('old-task', 'Tarea anterior', '2030-12-15')
+            """.trimIndent()
+            )
+
+            oldDatabase.version = 1
+        } finally {
+            oldDatabase.close()
+        }
+
+        // Room abre la versión anterior y ejecuta la migración.
+        database = openDatabase()
+
+        val recoveredTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(
+            listOf(
+                TaskEntity(
+                    id = "old-task",
+                    title = "Tarea anterior",
+                    dueDate = "2030-12-15"
+                )
+            ),
+            recoveredTasks
+        )
+
+        assertTrue(
+            database.academicCatalogDao()
+                .observeCourses()
+                .first()
+                .isEmpty()
+        )
+
+        assertTrue(
+            database.scheduleDao()
+                .observeBlocks()
+                .first()
+                .isEmpty()
+        )
+    }
 
 }

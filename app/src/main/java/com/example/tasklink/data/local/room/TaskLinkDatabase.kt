@@ -6,13 +6,22 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [TaskEntity::class],
-    version = 1,
+    entities = [
+        TaskEntity::class,
+        CourseEntity::class,
+        SectionEntity::class,
+        ScheduleEntity::class
+    ],
+    version = 2,
     exportSchema = true
 )
 abstract class TaskLinkDatabase : RoomDatabase() {
 
     abstract fun taskDao(): TaskDao
+
+    abstract fun academicCatalogDao(): AcademicCatalogDao
+
+    abstract fun scheduleDao(): ScheduleDao
 
     companion object {
 
@@ -25,9 +34,12 @@ abstract class TaskLinkDatabase : RoomDatabase() {
                     context.applicationContext,
                     TaskLinkDatabase::class.java,
                     "tasklink.db"
-                ).build().also {
-                    instance = it
-                }
+                )
+                    .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+                    .build()
+                    .also {
+                        instance = it
+                    }
             }
         }
     }

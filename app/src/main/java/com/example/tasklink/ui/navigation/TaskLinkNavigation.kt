@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.tasklink.ui.location.LocationScreen
 import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.ui.profile.ProfileScreen
 import com.example.tasklink.ui.schedule.ScheduleScreen
@@ -31,6 +32,7 @@ private enum class AppDestination(
     HOME("inicio", "Inicio", "I"),
     TASKS("tareas", "Tareas", "T"),
     SCHEDULE("horario", "Horario", "H"),
+    MAP("mapa", "Mapa", "M"),
     PROFILE("perfil", "Perfil", "P")
 }
 
@@ -90,6 +92,10 @@ fun TaskLinkNavigation() {
 
             composable(AppDestination.SCHEDULE.route) {
                 ScheduleScreen()
+            }
+
+            composable(AppDestination.MAP.route) {
+                LocationScreen()
             }
 
             composable(AppDestination.PROFILE.route) {

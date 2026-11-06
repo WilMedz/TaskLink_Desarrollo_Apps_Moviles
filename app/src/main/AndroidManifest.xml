@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:name=".TaskLinkApp"
@@ -17,6 +19,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TASKLINK"
         android:usesCleartextTraffic="false">
+
+        <!-- Google Maps API Key -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyA6mMwuIBwpM9zA-qXPHa-QwcydhGBor0k" />
+
         <activity
             android:name=".MainActivity"
             android:exported="false" />

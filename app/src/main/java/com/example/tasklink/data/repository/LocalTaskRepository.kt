@@ -40,6 +40,45 @@ class LocalTaskRepository(
             )
         )
     }
+
+    override suspend fun updateTask(task: AcademicTask) {
+        val cleanTitle = task.title.trim()
+
+        require(cleanTitle.isNotBlank()) {
+            "El título es obligatorio."
+        }
+
+        require(cleanTitle.length <= 120) {
+            "El título solo acepta máximo 120 caracteres."
+        }
+
+        val affectedRows = taskDao.update(
+            TaskEntity(
+                id = task.id,
+                title = cleanTitle,
+                dueDate = task.dueDate.toString()
+            )
+        )
+
+        check(affectedRows == 1) {
+            "La tarea ya no está disponible."
+        }
+    }
+
+    override suspend fun deleteTask(taskId: String) {
+        require(taskId.isNotBlank()) {
+            "El identificador es obligatorio."
+        }
+
+        val affectedRows = taskDao.deleteById(taskId)
+
+        check(affectedRows == 1) {
+            "La tarea ya no está disponible."
+        }
+    }
+
+
+
 }
 
 //esta implementacion local recibe el DAO por constructor, la pantalla no accede directamente a Room

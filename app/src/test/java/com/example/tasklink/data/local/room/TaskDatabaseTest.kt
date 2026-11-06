@@ -128,4 +128,84 @@ class TaskDatabaseTest {
         assertEquals(task, recoveredTasks.single())
         assertTrue(database.isOpen)
     }
+
+    @Test
+    fun updateTask_changesFieldsWithoutCreatingAnotherRow() = runBlocking {
+        val original = TaskEntity(
+            id = "task-edit",
+            title = "Título original",
+            dueDate = "2030-12-15"
+        )
+
+        database.taskDao().insert(original)
+
+        val edited = original.copy(
+            title = "Título corregido",
+            dueDate = "2030-12-20"
+        )
+
+        val affectedRows = database.taskDao().update(edited)
+
+        val savedTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(1, affectedRows)
+        assertEquals(listOf(edited), savedTasks)
+    }
+
+    @Test
+    fun deleteTask_removesOnlySelectedTask() = runBlocking {
+        val first = TaskEntity(
+            id = "task-delete",
+            title = "Eliminar esta tarea",
+            dueDate = "2030-12-15"
+        )
+
+        val second = TaskEntity(
+            id = "task-keep",
+            title = "Conservar esta tarea",
+            dueDate = "2030-12-20"
+        )
+
+        database.taskDao().insert(first)
+        database.taskDao().insert(second)
+
+        val affectedRows = database.taskDao()
+            .deleteById(first.id)
+
+        val savedTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(1, affectedRows)
+        assertEquals(listOf(second), savedTasks)
+    }
+
+    @Test
+    fun missingTask_updateAndDeleteAffectZeroRows() = runBlocking {
+        val missingTask = TaskEntity(
+            id = "missing",
+            title = "Tarea inexistente",
+            dueDate = "2030-12-15"
+        )
+
+        assertEquals(
+            0,
+            database.taskDao().update(missingTask)
+        )
+
+        assertEquals(
+            0,
+            database.taskDao().deleteById(missingTask.id)
+        )
+
+        assertTrue(
+            database.taskDao().observeTasks().first().isEmpty()
+        )
+    }
+
+
+
+
 }

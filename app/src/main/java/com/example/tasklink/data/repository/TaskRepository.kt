@@ -8,4 +8,8 @@ interface TaskRepository {
     fun observeTasks(): Flow<List<AcademicTask>>
 
     suspend fun addTask(task: AcademicTask)
+
+    suspend fun updateTask(task: AcademicTask)
+
+    suspend fun deleteTask(taskId: String)
 }

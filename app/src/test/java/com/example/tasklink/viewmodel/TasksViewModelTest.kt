@@ -54,6 +54,26 @@ private class FakeTaskRepository(
 
         tasks.value = tasks.value + task
     }
+
+    override suspend fun updateTask(task: AcademicTask) {
+        check(tasks.value.any { it.id == task.id }) {
+            "La tarea no existe."
+        }
+
+        tasks.value = tasks.value.map { current ->
+            if (current.id == task.id) task else current
+        }
+    }
+
+    override suspend fun deleteTask(taskId: String) {
+        check(tasks.value.any { it.id == taskId }) {
+            "La tarea no existe."
+        }
+
+        tasks.value = tasks.value.filterNot {
+            it.id == taskId
+        }
+    }
 }
 
 class TasksViewModelTest {

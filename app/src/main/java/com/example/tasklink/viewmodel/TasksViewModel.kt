@@ -1,53 +1,104 @@
 package com.example.tasklink.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.tasklink.data.model.AcademicTask
+import com.example.tasklink.data.repository.TaskRepository
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.format.ResolverStyle
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
-import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
-
-data class TaskDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val title: String,
-    val dueDate: LocalDate
-)
+import kotlinx.coroutines.launch
 
 data class TasksUiState(
     val title: String = "",
     val dueDate: String = "",
     val titleError: String? = null,
     val dueDateError: String? = null,
-    val tasks: List<TaskDraft> = emptyList()
+    val tasks: List<AcademicTask> = emptyList(),
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val message: String? = null
 )
 
-class TasksViewModel : ViewModel() {
+class TasksViewModel(
+    private val repository: TaskRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TasksUiState())
     val uiState = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            repository.observeTasks()
+                .catch {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            message = "Error al cargar las tareas."
+                        )
+                    }
+                }
+                .collect { tasks ->
+                    _uiState.update { state ->
+                        state.copy(
+                            tasks = tasks,
+                            isLoading = false
+                        )
+                    }
+                }
+        }
+    }
+
     fun onTitleChanged(value: String) {
         _uiState.update {
-            it.copy(title = value, titleError = null)
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(title = value, titleError = null)
+            }
         }
     }
 
     fun onDueDateChanged(value: String) {
         _uiState.update {
-            it.copy(dueDate = value, dueDateError = null)
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(dueDate = value, dueDateError = null)
+            }
+        }
+    }
+
+    fun dismissMessage() {
+        _uiState.update {
+            it.copy(message = null)
         }
     }
 
     fun addTask() {
         val current = _uiState.value
+
+        if (current.isSaving) return
+
         val cleanTitle = current.title.trim()
 
         val titleError = when {
-            cleanTitle.isBlank() -> "Ingresa el título."
-            cleanTitle.length > 120 -> "Ingresa máximo 120 caracteres."
+            cleanTitle.isBlank() ->
+                "Ingresa el título."
+
+            cleanTitle.length > 120 ->
+                "Ingresa máximo 120 caracteres."
+
             else -> null
         }
 
@@ -61,11 +112,13 @@ class TasksViewModel : ViewModel() {
             null
         }
 
-
         val dueDateError = when {
-            parsedDate == null -> "Ingresa una fecha válida: AAAA-MM-DD."
+            parsedDate == null ->
+                "Ingresa una fecha válida: AAAA-MM-DD."
+
             parsedDate.isBefore(LocalDate.now()) ->
                 "La fecha no puede ser anterior a hoy."
+
             else -> null
         }
 
@@ -73,25 +126,61 @@ class TasksViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     titleError = titleError,
-                    dueDateError = dueDateError
+                    dueDateError = dueDateError,
+                    message = null
                 )
             }
             return
         }
 
-        val task = TaskDraft(
+        val task = AcademicTask(
+            id = UUID.randomUUID().toString(),
             title = cleanTitle,
             dueDate = requireNotNull(parsedDate)
         )
 
         _uiState.update {
             it.copy(
-                title = "",
-                dueDate = "",
+                isSaving = true,
                 titleError = null,
                 dueDateError = null,
-                tasks = it.tasks + task
+                message = null
             )
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.addTask(task)
+
+                _uiState.update {
+                    it.copy(
+                        title = "",
+                        dueDate = "",
+                        isSaving = false,
+                        message = "Tarea guardada."
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        message = "No se pudo guardar. Inténtalo nuevamente."
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+
+        fun factory(
+            repository: TaskRepository
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                TasksViewModel(repository)
+            }
         }
     }
 }

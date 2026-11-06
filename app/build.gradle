@@ -80,6 +80,7 @@ dependencies {
     implementation "androidx.room:room-ktx:${libs.versions.room.get()}"
     ksp "androidx.room:room-compiler:${libs.versions.room.get()}"
 
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2'
 }
 
 ksp {

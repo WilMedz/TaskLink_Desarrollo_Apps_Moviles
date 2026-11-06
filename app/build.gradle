@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -75,5 +76,12 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
 
+    implementation "androidx.room:room-runtime:${libs.versions.room.get()}"
+    implementation "androidx.room:room-ktx:${libs.versions.room.get()}"
+    ksp "androidx.room:room-compiler:${libs.versions.room.get()}"
 
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

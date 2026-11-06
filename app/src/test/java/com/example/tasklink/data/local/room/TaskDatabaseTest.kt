@@ -1,0 +1,131 @@
+package com.example.tasklink.data.local.room
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import java.util.UUID
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    sdk = [28],
+    application = Application::class
+)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class TaskDatabaseTest {
+
+    private lateinit var context: Context
+    private lateinit var database: TaskLinkDatabase
+    private lateinit var databaseName: String
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        databaseName = "tasklink-test-${UUID.randomUUID()}.db"
+        database = openDatabase()
+    }
+
+    private fun openDatabase(): TaskLinkDatabase {
+        return Room.databaseBuilder(
+            context,
+            TaskLinkDatabase::class.java,
+            databaseName
+        ).build()
+    }
+
+    @After
+    fun tearDown() {
+        if (::database.isInitialized) {
+            database.close()
+        }
+
+        if (::context.isInitialized && ::databaseName.isInitialized) {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun insertTask_canReadSameFields() = runBlocking {
+        val task = TaskEntity(
+            id = "task-1",
+            title = "Resolver ejercicios",
+            dueDate = "2030-12-15"
+        )
+
+        database.taskDao().insert(task)
+
+        val savedTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(listOf(task), savedTasks)
+    }
+
+    @Test
+    fun tasks_areOrderedByDateThenTitle() = runBlocking {
+        val laterTask = TaskEntity(
+            id = "task-1",
+            title = "Actividad posterior",
+            dueDate = "2030-12-20"
+        )
+
+        val firstTask = TaskEntity(
+            id = "task-2",
+            title = "Actividad 01",
+            dueDate = "2030-12-15"
+        )
+
+        val secondTask = TaskEntity(
+            id = "task-3",
+            title = "Actividad 02",
+            dueDate = "2030-12-15"
+        )
+
+        database.taskDao().insert(laterTask)
+        database.taskDao().insert(secondTask)
+        database.taskDao().insert(firstTask)
+
+        val savedTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(
+            listOf("task-2", "task-3", "task-1"),
+            savedTasks.map { it.id }
+        )
+    }
+
+    @Test
+    fun closeAndReopenDatabase_preservesTask() = runBlocking {
+        val task = TaskEntity(
+            id = "task-persistent",
+            title = "Leer un capítulo",
+            dueDate = "2030-12-15"
+        )
+
+        database.taskDao().insert(task)
+
+        database.close()
+
+        database = openDatabase()
+
+        val recoveredTasks = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(1, recoveredTasks.size)
+        assertEquals(task, recoveredTasks.single())
+        assertTrue(database.isOpen)
+    }
+}

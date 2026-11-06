@@ -7,28 +7,34 @@ import org.junit.Test
 
 class TaskFiltersTest {
 
-    private val referenceDate = LocalDate.of(2026, 11, 6)
+    // Viernes 5 de noviembre de 2027.
+    private val referenceDate = LocalDate.of(2027, 11, 5)
 
     private val tasks = listOf(
-        task("previous-week", "2026-11-01"),
-        task("monday", "2026-11-02"),
-        task("today", "2026-11-06"),
-        task("sunday", "2026-11-08"),
-        task("next-week", "2026-11-09")
+        task("previous-week", "2027-10-31"),
+        task("monday", "2027-11-01"),
+        task("today", "2027-11-05"),
+        task("sunday", "2027-11-07"),
+        task("next-week", "2027-11-08")
     )
 
-    private fun task(id: String, date: String) = AcademicTask(
-        id = id,
-        title = id,
-        dueDate = LocalDate.parse(date)
-    )
+    private fun task(
+        id: String,
+        date: String
+    ): AcademicTask {
+        return AcademicTask(
+            id = id,
+            title = id,
+            dueDate = LocalDate.parse(date)
+        )
+    }
 
     @Test
     fun all_returnsEveryTask() {
         val result = filterTasks(
-            tasks,
-            TaskFilter.ALL,
-            referenceDate
+            tasks = tasks,
+            filter = TaskFilter.ALL,
+            referenceDate = referenceDate
         )
 
         assertEquals(tasks, result)
@@ -37,9 +43,9 @@ class TaskFiltersTest {
     @Test
     fun today_returnsOnlyCurrentDate() {
         val result = filterTasks(
-            tasks,
-            TaskFilter.TODAY,
-            referenceDate
+            tasks = tasks,
+            filter = TaskFilter.TODAY,
+            referenceDate = referenceDate
         )
 
         assertEquals(
@@ -51,9 +57,9 @@ class TaskFiltersTest {
     @Test
     fun week_includesMondayAndSunday() {
         val result = filterTasks(
-            tasks,
-            TaskFilter.WEEK,
-            referenceDate
+            tasks = tasks,
+            filter = TaskFilter.WEEK,
+            referenceDate = referenceDate
         )
 
         assertEquals(
@@ -65,9 +71,9 @@ class TaskFiltersTest {
     @Test
     fun history_excludesTodayAndFutureDates() {
         val result = filterTasks(
-            tasks,
-            TaskFilter.HISTORY,
-            referenceDate
+            tasks = tasks,
+            filter = TaskFilter.HISTORY,
+            referenceDate = referenceDate
         )
 
         assertEquals(
@@ -78,18 +84,19 @@ class TaskFiltersTest {
 
     @Test
     fun week_handlesChangeOfYear() {
+        // Semana del lunes 27/12/2027 al domingo 02/01/2028.
         val dates = listOf(
-            task("before", "2026-12-27"),
-            task("monday", "2026-12-28"),
-            task("new-year", "2027-01-01"),
-            task("sunday", "2027-01-03"),
-            task("after", "2027-01-04")
+            task("before", "2027-12-26"),
+            task("monday", "2027-12-27"),
+            task("new-year", "2028-01-01"),
+            task("sunday", "2028-01-02"),
+            task("after", "2028-01-03")
         )
 
         val result = filterTasks(
-            dates,
-            TaskFilter.WEEK,
-            LocalDate.of(2027, 1, 1)
+            tasks = dates,
+            filter = TaskFilter.WEEK,
+            referenceDate = LocalDate.of(2028, 1, 1)
         )
 
         assertEquals(

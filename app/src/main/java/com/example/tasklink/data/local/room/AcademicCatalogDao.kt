@@ -20,4 +20,10 @@ interface AcademicCatalogDao {
 
     @Query("SELECT * FROM sections ORDER BY grade ASC, name ASC")
     fun observeSections(): Flow<List<SectionEntity>>
+
+    @Query("SELECT * FROM courses")
+    suspend fun getCourses(): List<CourseEntity>
+
+    @Query("SELECT * FROM sections")
+    suspend fun getSections(): List<SectionEntity>
 }

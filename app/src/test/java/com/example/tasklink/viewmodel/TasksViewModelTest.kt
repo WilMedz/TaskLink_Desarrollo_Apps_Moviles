@@ -122,7 +122,7 @@ class TasksViewModelTest {
         val viewModel = TasksViewModel(FakeTaskRepository())
 
         viewModel.onTitleChanged("Resolver ejercicios")
-        viewModel.onDueDateChanged("2030-02-30")
+        viewModel.onDueDateChanged("2027-02-30")
 
         viewModel.addTask()
         advanceUntilIdle()

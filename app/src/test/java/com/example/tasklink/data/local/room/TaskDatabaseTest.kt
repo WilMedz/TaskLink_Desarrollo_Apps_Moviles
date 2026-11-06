@@ -21,6 +21,7 @@ import com.example.tasklink.data.repository.LocalScheduleRepository
 import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.fail
+import com.example.tasklink.data.repository.LocalAcademicCatalogRepository
 
 
 @RunWith(RobolectricTestRunner::class)
@@ -98,7 +99,7 @@ class TaskDatabaseTest {
         val task = TaskEntity(
             id = "task-1",
             title = "Resolver ejercicios",
-            dueDate = "2030-12-15"
+            dueDate = "2027-12-15"
         )
 
         database.taskDao().insert(task)
@@ -115,19 +116,19 @@ class TaskDatabaseTest {
         val laterTask = TaskEntity(
             id = "task-1",
             title = "Actividad posterior",
-            dueDate = "2030-12-20"
+            dueDate = "2027-12-20"
         )
 
         val firstTask = TaskEntity(
             id = "task-2",
             title = "Actividad 01",
-            dueDate = "2030-12-15"
+            dueDate = "2027-12-15"
         )
 
         val secondTask = TaskEntity(
             id = "task-3",
             title = "Actividad 02",
-            dueDate = "2030-12-15"
+            dueDate = "2027-12-15"
         )
 
         database.taskDao().insert(laterTask)
@@ -149,7 +150,7 @@ class TaskDatabaseTest {
         val task = TaskEntity(
             id = "task-persistent",
             title = "Leer un capítulo",
-            dueDate = "2030-12-15"
+            dueDate = "2026-12-15"
         )
 
         database.taskDao().insert(task)
@@ -172,14 +173,14 @@ class TaskDatabaseTest {
         val original = TaskEntity(
             id = "task-edit",
             title = "Título original",
-            dueDate = "2030-12-15"
+            dueDate = "2026-12-15"
         )
 
         database.taskDao().insert(original)
 
         val edited = original.copy(
             title = "Título corregido",
-            dueDate = "2030-12-20"
+            dueDate = "2026-12-20"
         )
 
         val affectedRows = database.taskDao().update(edited)
@@ -196,14 +197,14 @@ class TaskDatabaseTest {
     fun deleteTask_removesOnlySelectedTask() = runBlocking {
         val first = TaskEntity(
             id = "task-delete",
-            title = "Eliminar esta tarea",
-            dueDate = "2030-12-15"
+            title = "Eliminar  tarea",
+            dueDate = "2026-12-15"
         )
 
         val second = TaskEntity(
             id = "task-keep",
-            title = "Conservar esta tarea",
-            dueDate = "2030-12-20"
+            title = "Conservar  tarea",
+            dueDate = "2026-12-20"
         )
 
         database.taskDao().insert(first)
@@ -225,7 +226,7 @@ class TaskDatabaseTest {
         val missingTask = TaskEntity(
             id = "missing",
             title = "Tarea inexistente",
-            dueDate = "2030-12-15"
+            dueDate = "2026-12-15"
         )
 
         assertEquals(
@@ -305,7 +306,7 @@ class TaskDatabaseTest {
             oldDatabase.execSQL(
                 """
             INSERT INTO tasks (id, title, dueDate)
-            VALUES ('old-task', 'Tarea anterior', '2030-12-15')
+            VALUES ('old-task', 'Tarea anterior', '2027-12-15')
             """.trimIndent()
             )
 
@@ -314,7 +315,7 @@ class TaskDatabaseTest {
             oldDatabase.close()
         }
 
-        // Room abre la versión anterior y ejecuta la migración.
+        // Room abre la versión anterior y hace la migración.
         database = openDatabase()
 
         val recoveredTasks = database.taskDao()
@@ -326,7 +327,7 @@ class TaskDatabaseTest {
                 TaskEntity(
                     id = "old-task",
                     title = "Tarea anterior",
-                    dueDate = "2030-12-15"
+                    dueDate = "2027-12-15"
                 )
             ),
             recoveredTasks
@@ -388,7 +389,7 @@ class TaskDatabaseTest {
 
         try {
             repository.addBlock(overlapping)
-            fail("Debió rechazar el horario superpuesto.")
+            fail("Se debe rechazar el horario superpuesto.")
         } catch (exception: IllegalArgumentException) {
             assertTrue(
                 exception.message.orEmpty().contains(
@@ -444,7 +445,7 @@ class TaskDatabaseTest {
 
         try {
             repository.addBlock(invalid)
-            fail("Debió rechazar el rango de horas.")
+            fail("Se debe rechazar el rango de horas.")
         } catch (exception: IllegalArgumentException) {
             assertTrue(
                 exception.message.orEmpty().contains(
@@ -455,6 +456,125 @@ class TaskDatabaseTest {
 
         assertTrue(
             repository.observeBlocks().first().isEmpty()
+        )
+    }
+
+    @Test
+    fun catalogRepository_savesTrimmedCourseName() = runBlocking {
+        val repository = LocalAcademicCatalogRepository(database)
+
+        repository.addCourse("  Matemática  ")
+
+        val courses = repository.observeCourses().first()
+
+        assertEquals(1, courses.size)
+        assertEquals("Matemática", courses.single().name)
+        assertTrue(courses.single().id.isNotBlank())
+    }
+
+    @Test
+    fun catalogRepository_rejectsBlankCourse() = runBlocking {
+        val repository = LocalAcademicCatalogRepository(database)
+
+        try {
+            repository.addCourse("   ")
+            fail("Se rechaza el nombre vacío.")
+        } catch (exception: IllegalArgumentException) {
+            assertEquals(
+                "Ingresa el nombre del curso.",
+                exception.message
+            )
+        }
+
+        assertTrue(repository.observeCourses().first().isEmpty())
+    }
+
+    @Test
+    fun catalogRepository_rejectsDuplicateCourse() = runBlocking {
+        val repository = LocalAcademicCatalogRepository(database)
+
+        repository.addCourse("Matemática")
+
+        try {
+            repository.addCourse("  matemática  ")
+            fail("Se rechaza el curso duplicado.")
+        } catch (exception: IllegalArgumentException) {
+            assertEquals(
+                "El curso ya está registrado.",
+                exception.message
+            )
+        }
+
+        assertEquals(
+            1,
+            repository.observeCourses().first().size
+        )
+    }
+
+    @Test
+    fun catalogRepository_rejectsSectionWithoutGrade() = runBlocking {
+        val repository = LocalAcademicCatalogRepository(database)
+
+        try {
+            repository.addSection(
+                name = "A",
+                grade = " "
+            )
+
+            fail("Se rechaza la sección sin grado.")
+        } catch (exception: IllegalArgumentException) {
+            assertEquals(
+                "Ingresa el grado.",
+                exception.message
+            )
+        }
+
+        assertTrue(repository.observeSections().first().isEmpty())
+    }
+
+    @Test
+    fun catalogRepository_checksSectionDuplicatesWithinGrade() = runBlocking {
+        val repository = LocalAcademicCatalogRepository(database)
+
+        repository.addSection(
+            name = "A",
+            grade = "Primero de secundaria"
+        )
+
+        // misma sección en otro grado está permitida.
+        repository.addSection(
+            name = "A",
+            grade = "Segundo de secundaria"
+        )
+
+        try {
+            repository.addSection(
+                name = " a ",
+                grade = " primero de secundaria "
+            )
+
+            fail("Se rechaza la sección duplicada.")
+        } catch (exception: IllegalArgumentException) {
+            assertEquals(
+                "La sección ya está registrada para ese grado.",
+                exception.message
+            )
+        }
+
+        val sections = repository.observeSections().first()
+
+        assertEquals(2, sections.size)
+        assertTrue(
+            sections.any {
+                it.name == "A" &&
+                        it.grade == "Primero de secundaria"
+            }
+        )
+        assertTrue(
+            sections.any {
+                it.name == "A" &&
+                        it.grade == "Segundo de secundaria"
+            }
         )
     }
 

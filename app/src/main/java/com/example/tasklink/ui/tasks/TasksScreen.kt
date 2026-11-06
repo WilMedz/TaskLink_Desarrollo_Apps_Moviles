@@ -28,6 +28,10 @@ import com.example.tasklink.data.local.room.TaskLinkDatabase
 import com.example.tasklink.data.repository.LocalTaskRepository
 import com.example.tasklink.domain.TaskFilter
 import com.example.tasklink.viewmodel.TasksViewModel
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun TasksScreen() {
@@ -51,8 +55,54 @@ fun TasksScreen() {
 
     val state by tasksViewModel.uiState.collectAsStateWithLifecycle()
     val visibleTasks = state.visibleTasks
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    state.pendingDeletion?.let { task ->
+        AlertDialog(
+            onDismissRequest = {
+                tasksViewModel.cancelDeletion()
+            },
+            title = {
+                Text("Eliminar tarea")
+            },
+            text = {
+                Text(
+                    "¿Quieres eliminar «${task.title}»? " +
+                            "Esta acción no se puede deshacer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !state.isSaving,
+                    onClick = {
+                        tasksViewModel.confirmDeletion()
+                    }
+                ) {
+                    Text(
+                        if (state.isSaving) {
+                            "Eliminando..."
+                        } else {
+                            "Eliminar"
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !state.isSaving,
+                    onClick = {
+                        tasksViewModel.cancelDeletion()
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 
     LazyColumn(
+        state=listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
@@ -113,12 +163,24 @@ fun TasksScreen() {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (state.isSaving) {
-                        "Guardando..."
-                    } else {
-                        "Guardar tarea"
+                    when {
+                        state.isSaving -> "Procesando..."
+                        state.editingTaskId != null -> "Guardar cambios"
+                        else -> "Guardar tarea"
                     }
                 )
+            }
+        }
+        if (state.editingTaskId != null) {
+            item {
+                Text("Estás editando una tarea existente.")
+
+                TextButton(
+                    onClick = tasksViewModel::cancelEditing,
+                    enabled = !state.isSaving
+                ) {
+                    Text("Cancelar edición")
+                }
             }
         }
 
@@ -186,6 +248,27 @@ fun TasksScreen() {
                     )
 
                     Text("Vence: ${task.dueDate}")
+                    TextButton(
+                        enabled = !state.isSaving,
+                        onClick = {
+                            tasksViewModel.startEditing(task)
+
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(0)
+                            }
+                        }
+                    ) {
+                        Text("Editar")
+                    }
+
+                    TextButton(
+                        enabled = !state.isSaving,
+                        onClick = {
+                            tasksViewModel.requestDeletion(task)
+                        }
+                    ) {
+                        Text("Eliminar")
+                    }
                 }
             }
         }

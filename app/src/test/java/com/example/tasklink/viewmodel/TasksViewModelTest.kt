@@ -227,4 +227,133 @@ class TasksViewModelTest {
             state.message
         )
     }
+
+
+    @Test
+    fun editingTask_updatesWithoutDuplicating() = runTest {
+        val original = AcademicTask(
+            id = "task-edit",
+            title = "Título original",
+            dueDate = LocalDate.now().plusDays(7)
+        )
+
+        val repository = FakeTaskRepository(listOf(original))
+        val viewModel = TasksViewModel(repository)
+
+        advanceUntilIdle()
+
+        viewModel.startEditing(original)
+        viewModel.onTitleChanged("Título actualizado")
+        viewModel.addTask()
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+
+        assertEquals(1, state.tasks.size)
+        assertEquals(original.id, state.tasks.single().id)
+        assertEquals(
+            "Título actualizado",
+            state.tasks.single().title
+        )
+        assertNull(state.editingTaskId)
+        assertEquals("", state.title)
+        assertEquals("Tarea actualizada.", state.message)
+    }
+
+    @Test
+    fun cancelEditing_preservesOriginalTask() = runTest {
+        val original = AcademicTask(
+            id = "task-cancel",
+            title = "Título original",
+            dueDate = LocalDate.now().plusDays(7)
+        )
+
+        val repository = FakeTaskRepository(listOf(original))
+        val viewModel = TasksViewModel(repository)
+
+        advanceUntilIdle()
+
+        viewModel.startEditing(original)
+        viewModel.onTitleChanged("Cambio sin guardar")
+        viewModel.cancelEditing()
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+
+        assertEquals(listOf(original), state.tasks)
+        assertNull(state.editingTaskId)
+        assertEquals("", state.title)
+        assertEquals("", state.dueDate)
+    }
+
+    @Test
+    fun cancelDeletion_doesNotRemoveTask() = runTest {
+        val task = AcademicTask(
+            id = "task-keep",
+            title = "Conservar",
+            dueDate = LocalDate.now().plusDays(7)
+        )
+
+        val repository = FakeTaskRepository(listOf(task))
+        val viewModel = TasksViewModel(repository)
+
+        advanceUntilIdle()
+
+        viewModel.requestDeletion(task)
+
+        assertEquals(
+            task,
+            viewModel.uiState.value.pendingDeletion
+        )
+        assertEquals(
+            listOf(task),
+            viewModel.uiState.value.tasks
+        )
+
+        viewModel.cancelDeletion()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.pendingDeletion)
+        assertEquals(
+            listOf(task),
+            viewModel.uiState.value.tasks
+        )
+    }
+
+    @Test
+    fun confirmDeletion_removesOnlySelectedTask() = runTest {
+        val first = AcademicTask(
+            id = "task-delete",
+            title = "Eliminar",
+            dueDate = LocalDate.now().plusDays(7)
+        )
+
+        val second = AcademicTask(
+            id = "task-keep",
+            title = "Conservar",
+            dueDate = LocalDate.now().plusDays(8)
+        )
+
+        val repository = FakeTaskRepository(listOf(first, second))
+        val viewModel = TasksViewModel(repository)
+
+        advanceUntilIdle()
+
+        viewModel.requestDeletion(first)
+        viewModel.confirmDeletion()
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+
+        assertEquals(listOf(second), state.tasks)
+        assertNull(state.pendingDeletion)
+        assertFalse(state.isSaving)
+        assertEquals("Tarea eliminada.", state.message)
+    }
+
+
+
 }

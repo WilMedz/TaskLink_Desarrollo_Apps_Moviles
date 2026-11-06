@@ -33,7 +33,9 @@ data class TasksUiState(
     val isSaving: Boolean = false,
     val message: String? = null,
     val selectedFilter: TaskFilter = TaskFilter.ALL,
-    val referenceDate: LocalDate = LocalDate.now()
+    val referenceDate: LocalDate = LocalDate.now(),
+    val editingTaskId: String? = null,
+    val pendingDeletion: AcademicTask? = null
 ) {
     val visibleTasks: List<AcademicTask>
         get() = filterTasks(
@@ -148,8 +150,10 @@ class TasksViewModel(
             return
         }
 
+        val editingTaskId = current.editingTaskId
+
         val task = AcademicTask(
-            id = UUID.randomUUID().toString(),
+            id = editingTaskId ?: UUID.randomUUID().toString(),
             title = cleanTitle,
             dueDate = requireNotNull(parsedDate)
         )
@@ -165,14 +169,23 @@ class TasksViewModel(
 
         viewModelScope.launch {
             try {
-                repository.addTask(task)
+                if (editingTaskId == null) {
+                    repository.addTask(task)
+                } else {
+                    repository.updateTask(task)
+                }
 
                 _uiState.update {
                     it.copy(
+                        editingTaskId = null,
                         title = "",
                         dueDate = "",
                         isSaving = false,
-                        message = "Tarea guardada."
+                        message = if (editingTaskId == null) {
+                            "Tarea guardada."
+                        } else {
+                            "Tarea actualizada."
+                        }
                     )
                 }
             } catch (exception: CancellationException) {
@@ -209,6 +222,128 @@ class TasksViewModel(
         }
     }
 
+
+    fun startEditing(task: AcademicTask) {
+        _uiState.update {
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(
+                    editingTaskId = task.id,
+                    title = task.title,
+                    dueDate = task.dueDate.toString(),
+                    titleError = null,
+                    dueDateError = null,
+                    message = null
+                )
+            }
+        }
+    }
+
+    fun cancelEditing() {
+        _uiState.update {
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(
+                    editingTaskId = null,
+                    title = "",
+                    dueDate = "",
+                    titleError = null,
+                    dueDateError = null,
+                    message = null
+                )
+            }
+        }
+    }
+
+    fun requestDeletion(task: AcademicTask) {
+        _uiState.update {
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(
+                    pendingDeletion = task,
+                    message = null
+                )
+            }
+        }
+    }
+
+    fun cancelDeletion() {
+        _uiState.update {
+            if (it.isSaving) {
+                it
+            } else {
+                it.copy(pendingDeletion = null)
+            }
+        }
+    }
+
+    fun confirmDeletion() {
+        val current = _uiState.value
+        val task = current.pendingDeletion ?: return
+
+        if (current.isSaving) return
+
+        _uiState.update {
+            it.copy(
+                isSaving = true,
+                message = null
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.deleteTask(task.id)
+
+                _uiState.update { state ->
+                    val deletingEditedTask =
+                        state.editingTaskId == task.id
+
+                    state.copy(
+                        isSaving = false,
+                        pendingDeletion = null,
+                        editingTaskId = if (deletingEditedTask) {
+                            null
+                        } else {
+                            state.editingTaskId
+                        },
+                        title = if (deletingEditedTask) {
+                            ""
+                        } else {
+                            state.title
+                        },
+                        dueDate = if (deletingEditedTask) {
+                            ""
+                        } else {
+                            state.dueDate
+                        },
+                        titleError = if (deletingEditedTask) {
+                            null
+                        } else {
+                            state.titleError
+                        },
+                        dueDateError = if (deletingEditedTask) {
+                            null
+                        } else {
+                            state.dueDateError
+                        },
+                        message = "Tarea eliminada."
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        message = "No se ha podido eliminar. Inténtalo nuevamente."
+                    )
+                }
+            }
+        }
+    }
 
 
 }

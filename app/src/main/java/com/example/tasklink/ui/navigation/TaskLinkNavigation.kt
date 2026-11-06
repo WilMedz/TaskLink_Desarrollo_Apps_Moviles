@@ -21,6 +21,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.ui.profile.ProfileScreen
+import com.example.tasklink.ui.schedule.ScheduleScreen
 
 private enum class AppDestination(
     val route: String,
@@ -88,10 +89,7 @@ fun TaskLinkNavigation() {
             }
 
             composable(AppDestination.SCHEDULE.route) {
-                SectionScreen(
-                    title = "Horario",
-                    description = "El horario semanal se implementará aquí."
-                )
+                ScheduleScreen()
             }
 
             composable(AppDestination.PROFILE.route) {

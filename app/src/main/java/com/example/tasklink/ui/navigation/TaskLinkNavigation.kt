@@ -19,6 +19,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.tasklink.ui.tasks.TasksScreen
+
 
 private enum class AppDestination(
     val route: String,
@@ -82,10 +84,7 @@ fun TaskLinkNavigation() {
             }
 
             composable(AppDestination.TASKS.route) {
-                SectionScreen(
-                    title = "Tareas",
-                    description = "La lista de tareas se implementará aquí."
-                )
+                TasksScreen()
             }
 
             composable(AppDestination.SCHEDULE.route) {

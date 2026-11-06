@@ -18,5 +18,9 @@ interface ScheduleDao {
         ORDER BY dayOfWeek ASC, startTime ASC
         """
     )
+
     fun observeBlocks(): Flow<List<ScheduleEntity>>
+
+    @Query("SELECT * FROM schedule_blocks")
+    suspend fun getBlocks(): List<ScheduleEntity>
 }

@@ -16,6 +16,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
+import com.example.tasklink.data.model.ScheduleBlock
+import com.example.tasklink.data.repository.LocalScheduleRepository
+import java.time.DayOfWeek
+import java.time.LocalTime
+import org.junit.Assert.fail
+
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -45,6 +51,36 @@ class TaskDatabaseTest {
             .addMigrations(DatabaseMigrations.MIGRATION_1_2)
             .build()
     }
+
+    private suspend fun prepareScheduleCatalog() {
+        database.academicCatalogDao().insertCourse(
+            CourseEntity(
+                id = "course-1",
+                name = "Matemática"
+            )
+        )
+
+        database.academicCatalogDao().insertSection(
+            SectionEntity(
+                id = "section-1",
+                name = "A",
+                grade = "Primero de secundaria"
+            )
+        )
+    }
+
+    private fun scheduleBlock(
+        id: String,
+        start: String,
+        end: String
+    ) = ScheduleBlock(
+        id = id,
+        courseId = "course-1",
+        sectionId = "section-1",
+        day = DayOfWeek.MONDAY,
+        startTime = LocalTime.parse(start),
+        endTime = LocalTime.parse(end)
+    )
 
     @After
     fun tearDown() {
@@ -308,6 +344,117 @@ class TaskDatabaseTest {
                 .observeBlocks()
                 .first()
                 .isEmpty()
+        )
+    }
+
+    @Test
+    fun scheduleRepository_savesAndReadsDomainModel() = runBlocking {
+        prepareScheduleCatalog()
+
+        val repository = LocalScheduleRepository(database)
+        val block = scheduleBlock(
+            id = "block-1",
+            start = "08:00",
+            end = "09:00"
+        )
+
+        repository.addBlock(block)
+
+        assertEquals(
+            listOf(block),
+            repository.observeBlocks().first()
+        )
+    }
+
+    @Test
+    fun scheduleRepository_rejectsOverlapWithoutChangingData() = runBlocking {
+        prepareScheduleCatalog()
+
+        val repository = LocalScheduleRepository(database)
+
+        val original = scheduleBlock(
+            id = "original",
+            start = "08:00",
+            end = "10:00"
+        )
+
+        repository.addBlock(original)
+
+        val overlapping = scheduleBlock(
+            id = "overlapping",
+            start = "09:00",
+            end = "11:00"
+        )
+
+        try {
+            repository.addBlock(overlapping)
+            fail("Debió rechazar el horario superpuesto.")
+        } catch (exception: IllegalArgumentException) {
+            assertTrue(
+                exception.message.orEmpty().contains(
+                    "La sección ya tiene una clase en ese horario."
+                )
+            )
+        }
+
+        assertEquals(
+            listOf(original),
+            repository.observeBlocks().first()
+        )
+    }
+
+    @Test
+    fun scheduleRepository_allowsConsecutiveClasses() = runBlocking {
+        prepareScheduleCatalog()
+
+        val repository = LocalScheduleRepository(database)
+
+        val first = scheduleBlock(
+            id = "first",
+            start = "08:00",
+            end = "09:00"
+        )
+
+        val second = scheduleBlock(
+            id = "second",
+            start = "09:00",
+            end = "10:00"
+        )
+
+        repository.addBlock(first)
+        repository.addBlock(second)
+
+        assertEquals(
+            listOf(first, second),
+            repository.observeBlocks().first()
+        )
+    }
+
+    @Test
+    fun scheduleRepository_rejectsInvalidRange() = runBlocking {
+        prepareScheduleCatalog()
+
+        val repository = LocalScheduleRepository(database)
+
+        val invalid = scheduleBlock(
+            id = "invalid",
+            start = "10:00",
+            end = "09:00"
+        )
+
+        try {
+            repository.addBlock(invalid)
+            fail("Debió rechazar el rango de horas.")
+        } catch (exception: IllegalArgumentException) {
+            assertTrue(
+                exception.message.orEmpty().contains(
+                    "La hora final debe ser posterior a la inicial."
+                )
+            )
+        }
+
+        assertTrue(
+            repository.observeBlocks().first().isEmpty()
         )
     }
 

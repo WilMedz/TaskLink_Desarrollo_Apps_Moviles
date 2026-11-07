@@ -1,6 +1,7 @@
 package com.example.tasklink.ui.navigation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,6 +10,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -20,9 +22,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.tasklink.ui.location.LocationScreen
-import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.ui.profile.ProfileScreen
 import com.example.tasklink.ui.schedule.ScheduleScreen
+import com.example.tasklink.ui.tasks.TasksScreen
+import com.example.tasklink.util.AppRole
 
 private enum class AppDestination(
     val route: String,
@@ -37,7 +40,10 @@ private enum class AppDestination(
 }
 
 @Composable
-fun TaskLinkNavigation() {
+fun TaskLinkNavigation(
+    role: AppRole,
+    onLogout: () -> Unit
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -49,7 +55,9 @@ fun TaskLinkNavigation() {
                     NavigationBarItem(
                         selected = currentDestination
                             ?.hierarchy
-                            ?.any { it.route == destination.route } == true,
+                            ?.any {
+                                it.route == destination.route
+                            } == true,
                         onClick = {
                             navController.navigate(destination.route) {
                                 popUpTo(
@@ -64,10 +72,10 @@ fun TaskLinkNavigation() {
                             }
                         },
                         icon = {
-                            Text(text = destination.symbol)
+                            Text(destination.symbol)
                         },
                         label = {
-                            Text(text = destination.label)
+                            Text(destination.label)
                         }
                     )
                 }
@@ -82,16 +90,30 @@ fun TaskLinkNavigation() {
             composable(AppDestination.HOME.route) {
                 SectionScreen(
                     title = "TaskLink",
-                    description = "Gestión académica"
+                    description = "Perfil: ${roleLabel(role)}"
                 )
             }
 
             composable(AppDestination.TASKS.route) {
-                TasksScreen()
+                if (role.canManageLocalAcademicData) {
+                    TasksScreen()
+                } else {
+                    SectionScreen(
+                        title = "Mis tareas",
+                        description = "La consulta de tareas de tu cuenta aún no está disponible."
+                    )
+                }
             }
 
             composable(AppDestination.SCHEDULE.route) {
-                ScheduleScreen()
+                if (role.canManageLocalAcademicData) {
+                    ScheduleScreen()
+                } else {
+                    SectionScreen(
+                        title = "Mi horario",
+                        description = "La consulta del horario de tu cuenta aún no está disponible."
+                    )
+                }
             }
 
             composable(AppDestination.MAP.route) {
@@ -99,7 +121,24 @@ fun TaskLinkNavigation() {
             }
 
             composable(AppDestination.PROFILE.route) {
-                ProfileScreen()
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    TextButton(
+                        onClick = onLogout,
+                        modifier = Modifier.padding(
+                            horizontal = 16.dp
+                        )
+                    ) {
+                        Text("Cerrar sesión")
+                    }
+
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        ProfileScreen()
+                    }
+                }
             }
         }
     }
@@ -125,5 +164,14 @@ private fun SectionScreen(
             text = description,
             style = MaterialTheme.typography.bodyLarge
         )
+    }
+}
+
+private fun roleLabel(role: AppRole): String {
+    return when (role) {
+        AppRole.ESTUDIANTE -> "Estudiante"
+        AppRole.DOCENTE -> "Docente"
+        AppRole.TUTOR -> "Apoderado"
+        AppRole.ADMIN -> "Administrador"
     }
 }

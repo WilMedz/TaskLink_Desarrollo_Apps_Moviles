@@ -5,25 +5,24 @@ import android.content.Intent;
 
 import androidx.annotation.Nullable;
 
-import com.example.tasklink.ui.admin.AdminDashboardActivity;
-import com.example.tasklink.ui.guardian.GuardianHomeActivity;
-import com.example.tasklink.ui.student.StudentDashboardActivity;
-import com.example.tasklink.ui.teacher.TeacherHomeActivity;
-
-import java.util.Locale;
+import com.example.tasklink.MainActivity;
 
 public final class RoleRouter {
-    private RoleRouter() { }
+
+    private RoleRouter() {
+    }
 
     @Nullable
-    public static Intent intentFor(Context ctx, @Nullable String rol) {
-        if (rol == null) return null;
-        switch (rol.toUpperCase(Locale.ROOT)) {
-            case Constants.ROL_ESTUDIANTE: return new Intent(ctx, StudentDashboardActivity.class);
-            case Constants.ROL_DOCENTE:    return new Intent(ctx, TeacherHomeActivity.class);
-            case Constants.ROL_TUTOR:      return new Intent(ctx, GuardianHomeActivity.class);
-            case Constants.ROL_ADMIN:      return new Intent(ctx, AdminDashboardActivity.class);
-            default:                       return null;
+    public static Intent intentFor(
+            Context context,
+            @Nullable String role
+    ) {
+        AppRole recognizedRole = AppRole.fromValue(role);
+
+        if (recognizedRole == null) {
+            return null;
         }
+
+        return new Intent(context, MainActivity.class);
     }
 }

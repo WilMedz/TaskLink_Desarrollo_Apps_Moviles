@@ -10,6 +10,7 @@ constraintlayout = "2.1.4"
 kotlin = "2.2.10"
 ksp = "2.2.10-2.0.2"
 room = "2.8.4"
+googleServices = "4.4.4"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -24,3 +25,4 @@ constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayo
 android-application = { id = "com.android.application", version.ref = "agp" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

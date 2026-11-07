@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "145942617787",
+    "project_id": "tasklink-b1b9e",
+    "storage_bucket": "tasklink-b1b9e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:145942617787:android:c4ad5584e42530100d139e",
+        "android_client_info": {
+          "package_name": "com.example.tasklink"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALZdqK7myKdHhMWhgRYvq9g26dw2D45Z4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

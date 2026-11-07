@@ -4,7 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.tasklink.data.location.LocationManager
+import com.example.tasklink.data.location.LocationSource
+import com.example.tasklink.data.repository.LocationConsentRepository
 import com.example.tasklink.data.repository.LocationPrivacyRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,19 +22,36 @@ data class AcademicLocationMarker(
     val longitude: Double
 )
 
-class LocationViewModel(application: Application) : AndroidViewModel(application) {
+class LocationViewModel @JvmOverloads constructor(
+    application: Application,
+    private val privacyRepository: LocationConsentRepository =
+        LocationPrivacyRepository(application),
+    private val locationSource: LocationSource =
+        LocationManager(application)
+) : AndroidViewModel(application) {
 
-    private val privacyRepository = LocationPrivacyRepository(application)
-    private val locationManager = LocationManager(application)
-
-    val privacyAccepted: StateFlow<Boolean> = privacyRepository.privacyAccepted
+    val privacyAccepted: StateFlow<Boolean> =
+        privacyRepository.privacyAccepted
 
     private val _hasLocationPermission = MutableStateFlow(false)
-    val hasLocationPermission: StateFlow<Boolean> = _hasLocationPermission.asStateFlow()
 
-    private val _userLocation = MutableStateFlow<Pair<Double, Double>?>(null)
-    val userLocation: StateFlow<Pair<Double, Double>?> = _userLocation.asStateFlow()
+    val hasLocationPermission: StateFlow<Boolean> =
+        _hasLocationPermission.asStateFlow()
 
+    private val _userLocation =
+        MutableStateFlow<Pair<Double, Double>?>(null)
+
+    val userLocation: StateFlow<Pair<Double, Double>?> =
+        _userLocation.asStateFlow()
+
+    private val _locationError = MutableStateFlow<String?>(null)
+
+    val locationError: StateFlow<String?> =
+        _locationError.asStateFlow()
+
+    private var locationJob: Job? = null
+
+    // Puntos de demostración, no ubicaciones verificadas del colegio.
     private val _academicMarkers = MutableStateFlow(
         listOf(
             AcademicLocationMarker(
@@ -56,30 +77,70 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
             )
         )
     )
-    val academicMarkers: StateFlow<List<AcademicLocationMarker>> = _academicMarkers.asStateFlow()
+
+    val academicMarkers: StateFlow<List<AcademicLocationMarker>> =
+        _academicMarkers.asStateFlow()
 
     fun setPrivacyConsent(accepted: Boolean) {
         privacyRepository.setPrivacyConsent(accepted)
+
+        if (!accepted) {
+            stopLocationUpdates()
+        }
     }
 
     fun updatePermissionState(granted: Boolean) {
         _hasLocationPermission.value = granted
-        if (granted && privacyAccepted.value) {
-            startLocationUpdates()
+
+        if (!granted) {
+            stopLocationUpdates()
         }
     }
 
     fun startLocationUpdates() {
-        if (!hasLocationPermission.value || !privacyAccepted.value) return
-        
-        viewModelScope.launch {
-            locationManager.getLocationUpdates().collect { location ->
-                _userLocation.value = Pair(location.latitude, location.longitude)
+        if (
+            !hasLocationPermission.value ||
+            !privacyAccepted.value
+        ) {
+            stopLocationUpdates()
+            return
+        }
+
+        if (locationJob?.isActive == true) return
+
+        _locationError.value = null
+
+        locationJob = viewModelScope.launch {
+            try {
+                locationSource.getLocationUpdates().collect { location ->
+                    if (
+                        hasLocationPermission.value &&
+                        privacyAccepted.value
+                    ) {
+                        _userLocation.value = Pair(
+                            location.latitude,
+                            location.longitude
+                        )
+                    }
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: SecurityException) {
+                _hasLocationPermission.value = false
+                _userLocation.value = null
+                _locationError.value =
+                    "El permiso de ubicación ya no está disponible."
+            } catch (_: Exception) {
+                _userLocation.value = null
+                _locationError.value =
+                    "No se pudo obtener tu ubicación."
             }
         }
     }
 
-    fun updateUserLocation(lat: Double, lng: Double) {
-        _userLocation.value = Pair(lat, lng)
+    fun stopLocationUpdates() {
+        locationJob?.cancel()
+        locationJob = null
+        _userLocation.value = null
     }
 }

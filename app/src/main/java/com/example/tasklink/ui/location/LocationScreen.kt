@@ -50,9 +50,15 @@ fun LocationScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val granted =
+            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                    permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
         locationViewModel.updatePermissionState(granted)
+
+        if (granted && locationViewModel.privacyAccepted.value) {
+            locationViewModel.startLocationUpdates()
+        }
     }
 
     LaunchedEffect(privacyAccepted) {
@@ -64,6 +70,9 @@ fun LocationScreen(
             ) == PackageManager.PERMISSION_GRANTED
 
             locationViewModel.updatePermissionState(granted)
+            if (granted) {
+                locationViewModel.startLocationUpdates()
+            }
             if (!granted) {
                 permissionLauncher.launch(
                     arrayOf(

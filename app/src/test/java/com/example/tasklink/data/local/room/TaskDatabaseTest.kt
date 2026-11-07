@@ -22,6 +22,9 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.fail
 import com.example.tasklink.data.repository.LocalAcademicCatalogRepository
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 
 
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +52,10 @@ class TaskDatabaseTest {
             TaskLinkDatabase::class.java,
             databaseName
         )
-            .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+            .addMigrations(
+                DatabaseMigrations.MIGRATION_1_2,
+                DatabaseMigrations.MIGRATION_2_3
+            )
             .build()
     }
 
@@ -575,6 +581,98 @@ class TaskDatabaseTest {
                 it.name == "A" &&
                         it.grade == "Segundo de secundaria"
             }
+        )
+    }
+
+    @Test
+    fun task_canReferenceExistingCourseAndSection() = runBlocking {
+        prepareScheduleCatalog()
+
+        val task = TaskEntity(
+            id = "linked-task",
+            title = "Resolver ejercicios",
+            dueDate = "2027-12-15",
+            courseId = "course-1",
+            sectionId = "section-1"
+        )
+
+        database.taskDao().insert(task)
+
+        assertEquals(
+            listOf(task),
+            database.taskDao().observeTasks().first()
+        )
+    }
+
+    @Test
+    fun migrationFromVersion2_preservesUnassignedTask() = runBlocking {
+        database.close()
+        context.deleteDatabase(databaseName)
+
+        val configuration = SupportSQLiteOpenHelper.Configuration
+            .builder(context)
+            .name(databaseName)
+            .callback(
+                object : SupportSQLiteOpenHelper.Callback(2) {
+
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            """
+                        CREATE TABLE `tasks` (
+                            `id` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `dueDate` TEXT NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                        )
+
+                        // Completa el esquema que tenía la versión 2.
+                        DatabaseMigrations.MIGRATION_1_2.migrate(db)
+                    }
+
+                    override fun onUpgrade(
+                        db: SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        error("Esta preparación solo crea la versión 2.")
+                    }
+                }
+            )
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory()
+            .create(configuration)
+
+        try {
+            helper.writableDatabase.execSQL(
+                """
+            INSERT INTO tasks (id, title, dueDate)
+            VALUES ('legacy-task', 'Tarea conservada', '2027-12-15')
+            """.trimIndent()
+            )
+        } finally {
+            helper.close()
+        }
+
+        database = openDatabase()
+
+        val recovered = database.taskDao()
+            .observeTasks()
+            .first()
+
+        assertEquals(
+            listOf(
+                TaskEntity(
+                    id = "legacy-task",
+                    title = "Tarea conservada",
+                    dueDate = "2027-12-15",
+                    courseId = null,
+                    sectionId = null
+                )
+            ),
+            recovered
         )
     }
 

@@ -17,26 +17,32 @@ class LocalTaskRepository(
                 AcademicTask(
                     id = entity.id,
                     title = entity.title,
-                    dueDate = LocalDate.parse(entity.dueDate)
+                    dueDate = LocalDate.parse(entity.dueDate),
+                    courseId = entity.courseId,
+                    sectionId = entity.sectionId
                 )
             }
         }
     }
 
     override suspend fun addTask(task: AcademicTask) {
-        require(task.title.isNotBlank()) {
+        val cleanTitle = task.title.trim()
+
+        require(cleanTitle.isNotBlank()) {
             "El título es obligatorio."
         }
 
-        require(task.title.length <= 120) {
+        require(cleanTitle.length <= 120) {
             "El título admite máximo 120 caracteres."
         }
 
         taskDao.insert(
             TaskEntity(
                 id = task.id,
-                title = task.title.trim(),
-                dueDate = task.dueDate.toString()
+                title = cleanTitle,
+                dueDate = task.dueDate.toString(),
+                courseId = task.courseId,
+                sectionId = task.sectionId
             )
         )
     }
@@ -49,14 +55,16 @@ class LocalTaskRepository(
         }
 
         require(cleanTitle.length <= 120) {
-            "El título solo acepta máximo 120 caracteres."
+            "El título admite máximo 120 caracteres."
         }
 
         val affectedRows = taskDao.update(
             TaskEntity(
                 id = task.id,
                 title = cleanTitle,
-                dueDate = task.dueDate.toString()
+                dueDate = task.dueDate.toString(),
+                courseId = task.courseId,
+                sectionId = task.sectionId
             )
         )
 
@@ -76,9 +84,4 @@ class LocalTaskRepository(
             "La tarea ya no está disponible."
         }
     }
-
-
-
 }
-
-//esta implementacion local recibe el DAO por constructor, la pantalla no accede directamente a Room

@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         SectionEntity::class,
         ScheduleEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class TaskLinkDatabase : RoomDatabase() {
@@ -35,7 +35,10 @@ abstract class TaskLinkDatabase : RoomDatabase() {
                     TaskLinkDatabase::class.java,
                     "tasklink.db"
                 )
-                    .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+                    .addMigrations(
+                        DatabaseMigrations.MIGRATION_1_2,
+                        DatabaseMigrations.MIGRATION_2_3
+                    )
                     .build()
                     .also {
                         instance = it

@@ -3,12 +3,10 @@ package com.example.tasklink.data.repository
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -17,6 +15,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.preferences.core.PreferencesSerializer
+import okio.FileSystem
+import okio.Path.Companion.toPath
 
 class PreferencesRepositoryTest {
 
@@ -27,8 +31,11 @@ class PreferencesRepositoryTest {
     private lateinit var dataStoreScope: CoroutineScope
     private lateinit var repository: PreferencesRepository
 
+    private lateinit var testDispatcher: TestDispatcher
+
     @Before
     fun setUp() {
+        testDispatcher = StandardTestDispatcher()
         preferencesFile = File(
             temporaryFolder.root,
             "test_preferences.preferences_pb"
@@ -39,12 +46,20 @@ class PreferencesRepositoryTest {
 
     private fun openRepository(): PreferencesRepository {
         dataStoreScope = CoroutineScope(
-            SupervisorJob() + Dispatchers.IO
+            SupervisorJob() + testDispatcher
+        )
+
+        val storage = OkioStorage(
+            fileSystem = FileSystem.SYSTEM,
+            serializer = PreferencesSerializer,
+            producePath = {
+                preferencesFile.absolutePath.toPath()
+            }
         )
 
         val dataStore = PreferenceDataStoreFactory.create(
-            scope = dataStoreScope,
-            produceFile = { preferencesFile }
+            storage = storage,
+            scope = dataStoreScope
         )
 
         return PreferencesRepository(dataStore)
@@ -58,19 +73,21 @@ class PreferencesRepositoryTest {
     }
 
     @After
-    fun tearDown() = runBlocking {
+    fun tearDown() = runTest(testDispatcher) {
         closeDataStore()
     }
 
     @Test
-    fun missingPreference_isEnabledByDefault() = runTest {
+    fun missingPreference_isEnabledByDefault() =
+        runTest(testDispatcher){
         val enabled = repository.notificationsEnabled.first()
 
         assertTrue(enabled)
     }
 
     @Test
-    fun preference_canBeDisabledAndEnabled() = runTest {
+    fun preference_canBeDisabledAndEnabled() =
+        runTest(testDispatcher) {
         repository.setNotificationsEnabled(false)
 
         assertFalse(
@@ -85,7 +102,8 @@ class PreferencesRepositoryTest {
     }
 
     @Test
-    fun reopeningStorage_preservesSavedPreference() = runTest {
+    fun reopeningStorage_preservesSavedPreference() =
+        runTest(testDispatcher) {
         repository.setNotificationsEnabled(false)
 
         assertFalse(

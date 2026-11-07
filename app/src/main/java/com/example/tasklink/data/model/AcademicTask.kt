@@ -5,6 +5,7 @@ import java.time.LocalDate
 data class AcademicTask(
     val id: String,
     val title: String,
-    val dueDate: LocalDate
+    val dueDate: LocalDate,
+    val courseId: String? = null,
+    val sectionId: String? = null
 )
-//modelo independiente de la apntalla y sustituira taskdraft provisionalmente del viewmodel

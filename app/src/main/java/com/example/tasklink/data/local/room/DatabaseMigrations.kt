@@ -66,4 +66,41 @@ object DatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+            ALTER TABLE `tasks`
+            ADD COLUMN `courseId` TEXT
+            REFERENCES `courses`(`id`)
+            ON UPDATE NO ACTION ON DELETE RESTRICT
+            """.trimIndent()
+            )
+
+            db.execSQL(
+                """
+            ALTER TABLE `tasks`
+            ADD COLUMN `sectionId` TEXT
+            REFERENCES `sections`(`id`)
+            ON UPDATE NO ACTION ON DELETE RESTRICT
+            """.trimIndent()
+            )
+
+            db.execSQL(
+                """
+            CREATE INDEX IF NOT EXISTS `index_tasks_courseId`
+            ON `tasks` (`courseId`)
+            """.trimIndent()
+            )
+
+            db.execSQL(
+                """
+            CREATE INDEX IF NOT EXISTS `index_tasks_sectionId`
+            ON `tasks` (`sectionId`)
+            """.trimIndent()
+            )
+        }
+    }
 }

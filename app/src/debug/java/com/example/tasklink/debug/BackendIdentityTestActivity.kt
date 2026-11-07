@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import androidx.compose.material3.Surface
 
 class BackendIdentityTestActivity : ComponentActivity() {
 
@@ -34,7 +35,12 @@ class BackendIdentityTestActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                BackendIdentityTestScreen()
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    BackendIdentityTestScreen()
+                }
             }
         }
     }

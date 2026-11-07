@@ -23,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 
 private class FakeRemoteTareaRepository :
+
     RemoteTareaRepository {
 
     val tasks = mutableListOf<Tarea>()
@@ -34,6 +35,8 @@ private class FakeRemoteTareaRepository :
     var createCalls = 0
     var deleteCalls = 0
     var listWasCancelled = false
+    var updateCalls=0
+
 
     override suspend fun listarPorSeccion(
         seccion: String
@@ -66,6 +69,28 @@ private class FakeRemoteTareaRepository :
         tasks.add(created)
 
         return created
+    }
+
+    override suspend fun actualizar(
+        id: String,
+        tarea: Tarea
+    ): Tarea {
+        updateCalls++
+
+        failure?.let { throw it }
+
+        val index = tasks.indexOfFirst {
+            it.id == id
+        }
+
+        check(index >= 0) {
+            "La tarea no existe."
+        }
+
+        val updated = tarea.copy(id = id)
+        tasks[index] = updated
+
+        return updated
     }
 
     override suspend fun eliminar(id: String) {
@@ -144,6 +169,40 @@ class TareaCrudViewModelTest {
 
         assertEquals(1, repository.createCalls)
         assertEquals(1, repository.tasks.size)
+        assertEquals(
+            true,
+            viewModel.operacionExitosa.value
+        )
+        assertEquals(false, viewModel.cargando.value)
+        assertNull(viewModel.mensajeError.value)
+    }
+
+    @Test
+    fun actualizar_reportsSuccessWithoutCreatingAnotherTask() = runTest {
+        val original = tarea()
+
+        val repository = FakeRemoteTareaRepository().apply {
+            tasks.add(original)
+        }
+
+        val viewModel = TareaCrudViewModel(repository)
+
+        viewModel.actualizarTarea(
+            id = "task-1",
+            tarea = original.copy(
+                titulo = "Título actualizado"
+            )
+        )
+
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updateCalls)
+        assertEquals(1, repository.tasks.size)
+        assertEquals("task-1", repository.tasks.single().id)
+        assertEquals(
+            "Título actualizado",
+            repository.tasks.single().titulo
+        )
         assertEquals(
             true,
             viewModel.operacionExitosa.value

@@ -48,6 +48,49 @@ class RetrofitTareaRepository(
             )
     }
 
+    override suspend fun actualizar(
+        id: String,
+        tarea: Tarea
+    ): Tarea {
+        val cleanId = id.trim()
+        val cleanTitle = tarea.titulo.trim()
+
+        require(cleanId.isNotBlank()) {
+            "No se pudo identificar la tarea."
+        }
+
+        require(cleanTitle.isNotBlank()) {
+            "Ingresa el título de la tarea."
+        }
+
+        require(tarea.id == null || tarea.id == cleanId) {
+            "El identificador de la tarea no coincide."
+        }
+
+        val response = apiService.actualizarTarea(
+            id = cleanId,
+            tarea = tarea.copy(
+                id = cleanId,
+                titulo = cleanTitle
+            )
+        )
+
+        checkResponse(response)
+
+        val updated = response.body()
+            ?: throw RemoteTareaException(
+                "El servidor no devolvió la tarea actualizada."
+            )
+
+        if (updated.id != cleanId) {
+            throw RemoteTareaException(
+                "La respuesta del servidor no corresponde a la tarea solicitada."
+            )
+        }
+
+        return updated
+    }
+
     override suspend fun eliminar(id: String) {
         val cleanId = id.trim()
 

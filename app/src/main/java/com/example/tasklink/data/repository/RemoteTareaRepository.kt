@@ -9,6 +9,11 @@ interface RemoteTareaRepository {
     suspend fun registrar(tarea: Tarea): Tarea
 
     suspend fun eliminar(id: String)
+
+    suspend fun actualizar(
+        id: String,
+        tarea: Tarea
+    ): Tarea
 }
 
 class RemoteTareaException(

@@ -52,6 +52,16 @@ class TareaCrudViewModel(
         }
     }
 
+    fun actualizarTarea(
+        id: String,
+        tarea: Tarea
+    ) {
+        ejecutarOperacion {
+            repository.actualizar(id, tarea)
+            _operacionExitosa.value = true
+        }
+    }
+
     fun limpiarResultado() {
         _mensajeError.value = null
         _operacionExitosa.value = false

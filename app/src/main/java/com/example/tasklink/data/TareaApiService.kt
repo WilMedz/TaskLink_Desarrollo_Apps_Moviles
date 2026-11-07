@@ -10,12 +10,18 @@ import retrofit2.http.Query
 
 interface TareaApiService {
 
-    @GET("api/tareas/seccion")
-    suspend fun obtenerTareasPorSeccion(@Query("seccion") seccion: String): Response<List<Tarea>>
+    @GET("tareas/seccion")
+    suspend fun obtenerTareasPorSeccion(
+        @Query("seccion") seccion: String
+    ): Response<List<Tarea>>
 
-    @POST("api/tareas")
-    suspend fun crearTarea(@Body tarea: Tarea): Response<Tarea>
+    @POST("tareas")
+    suspend fun crearTarea(
+        @Body tarea: Tarea
+    ): Response<Tarea>
 
-    @DELETE("api/tareas/{id}")
-    suspend fun eliminarTarea(@Path("id") id: String): Response<Void>
+    @DELETE("tareas/{id}")
+    suspend fun eliminarTarea(
+        @Path("id") id: String
+    ): Response<Void>
 }

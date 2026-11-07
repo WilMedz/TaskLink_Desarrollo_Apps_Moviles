@@ -11,9 +11,11 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 public final class RetrofitClient {
-    private RetrofitClient() { }
 
-    public static ApiService create(SecureStorage storage) {
+    private RetrofitClient() {
+    }
+
+    public static Retrofit build(SecureStorage storage) {
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
         logging.level(HttpLoggingInterceptor.Level.BASIC);
         logging.redactHeader("Authorization");
@@ -26,12 +28,14 @@ public final class RetrofitClient {
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .build();
 
-        Retrofit retrofit = new Retrofit.Builder()
+        return new Retrofit.Builder()
                 .baseUrl(Constants.BASE_URL)
                 .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build();
+    }
 
-        return retrofit.create(ApiService.class);
+    public static ApiService create(SecureStorage storage) {
+        return build(storage).create(ApiService.class);
     }
 }

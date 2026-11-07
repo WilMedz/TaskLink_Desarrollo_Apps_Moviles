@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.tasklink.data.repository.FirebaseAccount
+import com.example.tasklink.data.repository.EmailAuthRepository
 import com.example.tasklink.data.repository.FirebaseEmailAuthRepository
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
@@ -24,7 +25,7 @@ data class FirebaseAuthUiState(
 )
 
 class FirebaseAuthViewModel(
-    private val repository: FirebaseEmailAuthRepository
+    private val repository: EmailAuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -156,7 +157,7 @@ class FirebaseAuthViewModel(
 
     companion object {
         fun factory(
-            repository: FirebaseEmailAuthRepository
+            repository: EmailAuthRepository
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 FirebaseAuthViewModel(repository)

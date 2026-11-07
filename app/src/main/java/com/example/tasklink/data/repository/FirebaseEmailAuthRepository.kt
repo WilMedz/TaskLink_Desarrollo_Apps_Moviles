@@ -12,9 +12,9 @@ data class FirebaseAccount(
 
 class FirebaseEmailAuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
-) {
+) : EmailAuthRepository {
 
-    suspend fun signIn(
+    override suspend fun signIn(
         email: String,
         password: String
     ): FirebaseAccount {
@@ -41,11 +41,11 @@ class FirebaseEmailAuthRepository(
         return user.toAccount()
     }
 
-    fun currentAccount(): FirebaseAccount? {
+    override fun currentAccount(): FirebaseAccount? {
         return auth.currentUser?.toAccount()
     }
 
-    suspend fun sendVerificationEmail() {
+    override suspend fun sendVerificationEmail() {
         val user = auth.currentUser
             ?: throw IllegalStateException(
                 "Primero debes iniciar sesión."
@@ -54,7 +54,7 @@ class FirebaseEmailAuthRepository(
         user.sendEmailVerification().await()
     }
 
-    suspend fun refreshAccount(): FirebaseAccount? {
+    override suspend fun refreshAccount(): FirebaseAccount? {
         val user = auth.currentUser ?: return null
 
         user.reload().await()
@@ -62,7 +62,7 @@ class FirebaseEmailAuthRepository(
         return auth.currentUser?.toAccount()
     }
 
-    fun signOut() {
+    override fun signOut() {
         auth.signOut()
     }
 

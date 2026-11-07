@@ -27,6 +27,18 @@
 
         </activity>
 
+        <activity
+            android:name="com.example.tasklink.debug.BackendIdentityTestActivity"
+            android:exported="true"
+            android:label="TaskLink - Prueba backend">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
     </application>
 
 </manifest>

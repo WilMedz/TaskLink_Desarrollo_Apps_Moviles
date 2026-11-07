@@ -6,7 +6,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.tasklink.data.model.AcademicTask
+import com.example.tasklink.data.model.Course
+import com.example.tasklink.data.model.SchoolSection
+import com.example.tasklink.data.repository.AcademicCatalogRepository
 import com.example.tasklink.data.repository.TaskRepository
+import com.example.tasklink.domain.TaskFilter
+import com.example.tasklink.domain.filterTasks
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -16,12 +21,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.example.tasklink.domain.TaskFilter
-import com.example.tasklink.domain.filterTasks
-
-
 
 data class TasksUiState(
     val title: String = "",
@@ -29,6 +31,12 @@ data class TasksUiState(
     val titleError: String? = null,
     val dueDateError: String? = null,
     val tasks: List<AcademicTask> = emptyList(),
+    val courses: List<Course> = emptyList(),
+    val sections: List<SchoolSection> = emptyList(),
+    val selectedCourseId: String? = null,
+    val selectedSectionId: String? = null,
+    val courseError: String? = null,
+    val sectionError: String? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val message: String? = null,
@@ -46,7 +54,8 @@ data class TasksUiState(
 }
 
 class TasksViewModel(
-    private val repository: TaskRepository
+    private val repository: TaskRepository,
+    private val catalogRepository: AcademicCatalogRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TasksUiState())
@@ -54,33 +63,38 @@ class TasksViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeTasks()
+            combine(
+                repository.observeTasks(),
+                catalogRepository.observeCourses(),
+                catalogRepository.observeSections()
+            ) { tasks, courses, sections ->
+                Triple(tasks, courses, sections)
+            }
                 .catch {
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            message = "Error al cargar las tareas."
+                            message = "No se pudieron cargar las tareas y el catálogo."
                         )
                     }
                 }
-                .collect { tasks ->
+                .collect { (tasks, courses, sections) ->
                     _uiState.update { state ->
                         state.copy(
                             tasks = tasks,
+                            courses = courses,
+                            sections = sections,
                             isLoading = false,
                             referenceDate = LocalDate.now()
                         )
                     }
                 }
-
         }
     }
 
     fun onTitleChanged(value: String) {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
+            if (it.isSaving) it else {
                 it.copy(title = value, titleError = null)
             }
         }
@@ -88,10 +102,40 @@ class TasksViewModel(
 
     fun onDueDateChanged(value: String) {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
+            if (it.isSaving) it else {
                 it.copy(dueDate = value, dueDateError = null)
+            }
+        }
+    }
+
+    fun onCourseSelected(id: String) {
+        _uiState.update { state ->
+            if (
+                state.isSaving ||
+                state.courses.none { it.id == id }
+            ) {
+                state
+            } else {
+                state.copy(
+                    selectedCourseId = id,
+                    courseError = null
+                )
+            }
+        }
+    }
+
+    fun onSectionSelected(id: String) {
+        _uiState.update { state ->
+            if (
+                state.isSaving ||
+                state.sections.none { it.id == id }
+            ) {
+                state
+            } else {
+                state.copy(
+                    selectedSectionId = id,
+                    sectionError = null
+                )
             }
         }
     }
@@ -102,10 +146,19 @@ class TasksViewModel(
         }
     }
 
+    fun selectFilter(filter: TaskFilter) {
+        _uiState.update {
+            it.copy(
+                selectedFilter = filter,
+                referenceDate = LocalDate.now()
+            )
+        }
+    }
+
     fun addTask() {
         val current = _uiState.value
 
-        if (current.isSaving) return
+        if (current.isSaving || current.isLoading) return
 
         val cleanTitle = current.title.trim()
 
@@ -139,11 +192,38 @@ class TasksViewModel(
             else -> null
         }
 
-        if (titleError != null || dueDateError != null) {
+        val courseError = if (
+            current.courses.any {
+                it.id == current.selectedCourseId
+            }
+        ) {
+            null
+        } else {
+            "Selecciona un curso registrado."
+        }
+
+        val sectionError = if (
+            current.sections.any {
+                it.id == current.selectedSectionId
+            }
+        ) {
+            null
+        } else {
+            "Selecciona una sección registrada."
+        }
+
+        if (
+            titleError != null ||
+            dueDateError != null ||
+            courseError != null ||
+            sectionError != null
+        ) {
             _uiState.update {
                 it.copy(
                     titleError = titleError,
                     dueDateError = dueDateError,
+                    courseError = courseError,
+                    sectionError = sectionError,
                     message = null
                 )
             }
@@ -155,7 +235,9 @@ class TasksViewModel(
         val task = AcademicTask(
             id = editingTaskId ?: UUID.randomUUID().toString(),
             title = cleanTitle,
-            dueDate = requireNotNull(parsedDate)
+            dueDate = requireNotNull(parsedDate),
+            courseId = requireNotNull(current.selectedCourseId),
+            sectionId = requireNotNull(current.selectedSectionId)
         )
 
         _uiState.update {
@@ -163,6 +245,8 @@ class TasksViewModel(
                 isSaving = true,
                 titleError = null,
                 dueDateError = null,
+                courseError = null,
+                sectionError = null,
                 message = null
             )
         }
@@ -176,10 +260,7 @@ class TasksViewModel(
                 }
 
                 _uiState.update {
-                    it.copy(
-                        editingTaskId = null,
-                        title = "",
-                        dueDate = "",
+                    clearForm(it).copy(
                         isSaving = false,
                         message = if (editingTaskId == null) {
                             "Tarea guardada."
@@ -201,39 +282,19 @@ class TasksViewModel(
         }
     }
 
-    companion object {
-
-        fun factory(
-            repository: TaskRepository
-        ): ViewModelProvider.Factory = viewModelFactory {
-            initializer {
-                TasksViewModel(repository)
-            }
-        }
-    }
-
-
-    fun selectFilter(filter: TaskFilter) {
-        _uiState.update {
-            it.copy(
-                selectedFilter = filter,
-                referenceDate = LocalDate.now()
-            )
-        }
-    }
-
-
     fun startEditing(task: AcademicTask) {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
+            if (it.isSaving) it else {
                 it.copy(
                     editingTaskId = task.id,
                     title = task.title,
                     dueDate = task.dueDate.toString(),
+                    selectedCourseId = task.courseId,
+                    selectedSectionId = task.sectionId,
                     titleError = null,
                     dueDateError = null,
+                    courseError = null,
+                    sectionError = null,
                     message = null
                 )
             }
@@ -242,26 +303,15 @@ class TasksViewModel(
 
     fun cancelEditing() {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
-                it.copy(
-                    editingTaskId = null,
-                    title = "",
-                    dueDate = "",
-                    titleError = null,
-                    dueDateError = null,
-                    message = null
-                )
+            if (it.isSaving) it else {
+                clearForm(it).copy(message = null)
             }
         }
     }
 
     fun requestDeletion(task: AcademicTask) {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
+            if (it.isSaving) it else {
                 it.copy(
                     pendingDeletion = task,
                     message = null
@@ -272,9 +322,7 @@ class TasksViewModel(
 
     fun cancelDeletion() {
         _uiState.update {
-            if (it.isSaving) {
-                it
-            } else {
+            if (it.isSaving) it else {
                 it.copy(pendingDeletion = null)
             }
         }
@@ -287,10 +335,7 @@ class TasksViewModel(
         if (current.isSaving) return
 
         _uiState.update {
-            it.copy(
-                isSaving = true,
-                message = null
-            )
+            it.copy(isSaving = true, message = null)
         }
 
         viewModelScope.launch {
@@ -298,37 +343,15 @@ class TasksViewModel(
                 repository.deleteTask(task.id)
 
                 _uiState.update { state ->
-                    val deletingEditedTask =
-                        state.editingTaskId == task.id
+                    val updated = if (state.editingTaskId == task.id) {
+                        clearForm(state)
+                    } else {
+                        state
+                    }
 
-                    state.copy(
+                    updated.copy(
                         isSaving = false,
                         pendingDeletion = null,
-                        editingTaskId = if (deletingEditedTask) {
-                            null
-                        } else {
-                            state.editingTaskId
-                        },
-                        title = if (deletingEditedTask) {
-                            ""
-                        } else {
-                            state.title
-                        },
-                        dueDate = if (deletingEditedTask) {
-                            ""
-                        } else {
-                            state.dueDate
-                        },
-                        titleError = if (deletingEditedTask) {
-                            null
-                        } else {
-                            state.titleError
-                        },
-                        dueDateError = if (deletingEditedTask) {
-                            null
-                        } else {
-                            state.dueDateError
-                        },
                         message = "Tarea eliminada."
                     )
                 }
@@ -345,5 +368,31 @@ class TasksViewModel(
         }
     }
 
+    private fun clearForm(state: TasksUiState): TasksUiState {
+        return state.copy(
+            editingTaskId = null,
+            title = "",
+            dueDate = "",
+            selectedCourseId = null,
+            selectedSectionId = null,
+            titleError = null,
+            dueDateError = null,
+            courseError = null,
+            sectionError = null
+        )
+    }
 
+    companion object {
+        fun factory(
+            repository: TaskRepository,
+            catalogRepository: AcademicCatalogRepository
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                TasksViewModel(
+                    repository = repository,
+                    catalogRepository = catalogRepository
+                )
+            }
+        }
+    }
 }

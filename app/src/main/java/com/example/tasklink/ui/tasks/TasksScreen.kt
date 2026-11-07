@@ -1,6 +1,7 @@
 package com.example.tasklink.ui.tasks
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,45 +9,58 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.local.room.TaskLinkDatabase
+import com.example.tasklink.data.repository.LocalAcademicCatalogRepository
 import com.example.tasklink.data.repository.LocalTaskRepository
 import com.example.tasklink.domain.TaskFilter
 import com.example.tasklink.viewmodel.TasksViewModel
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
 fun TasksScreen() {
     val applicationContext = LocalContext.current.applicationContext
 
-    val repository = remember(applicationContext) {
-        LocalTaskRepository(
-            TaskLinkDatabase
-                .getInstance(applicationContext)
-                .taskDao()
-        )
+    val database = remember(applicationContext) {
+        TaskLinkDatabase.getInstance(applicationContext)
     }
 
-    val factory = remember(repository) {
-        TasksViewModel.factory(repository)
+    val repository = remember(database) {
+        LocalTaskRepository(database.taskDao())
+    }
+
+    val catalogRepository = remember(database) {
+        LocalAcademicCatalogRepository(database)
+    }
+
+    val factory = remember(repository, catalogRepository) {
+        TasksViewModel.factory(
+            repository = repository,
+            catalogRepository = catalogRepository
+        )
     }
 
     val tasksViewModel: TasksViewModel = viewModel(
@@ -57,12 +71,11 @@ fun TasksScreen() {
     val visibleTasks = state.visibleTasks
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val formEnabled = !state.isSaving && !state.isLoading
 
     state.pendingDeletion?.let { task ->
         AlertDialog(
-            onDismissRequest = {
-                tasksViewModel.cancelDeletion()
-            },
+            onDismissRequest = tasksViewModel::cancelDeletion,
             title = {
                 Text("Eliminar tarea")
             },
@@ -75,9 +88,7 @@ fun TasksScreen() {
             confirmButton = {
                 TextButton(
                     enabled = !state.isSaving,
-                    onClick = {
-                        tasksViewModel.confirmDeletion()
-                    }
+                    onClick = tasksViewModel::confirmDeletion
                 ) {
                     Text(
                         if (state.isSaving) {
@@ -91,9 +102,7 @@ fun TasksScreen() {
             dismissButton = {
                 TextButton(
                     enabled = !state.isSaving,
-                    onClick = {
-                        tasksViewModel.cancelDeletion()
-                    }
+                    onClick = tasksViewModel::cancelDeletion
                 ) {
                     Text("Cancelar")
                 }
@@ -102,7 +111,7 @@ fun TasksScreen() {
     }
 
     LazyColumn(
-        state=listState,
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
@@ -120,17 +129,55 @@ fun TasksScreen() {
             Text("Almacenamiento local en este dispositivo.")
         }
 
+        if (
+            !state.isLoading &&
+            (state.courses.isEmpty() || state.sections.isEmpty())
+        ) {
+            item {
+                Text(
+                    "Registra cursos y secciones en Horario " +
+                            "antes de guardar una tarea."
+                )
+            }
+        }
+
+        item {
+            TaskCatalogSelector(
+                label = "Curso",
+                selectedId = state.selectedCourseId,
+                options = state.courses.map {
+                    it.id to it.name
+                },
+                enabled = formEnabled,
+                error = state.courseError,
+                onSelect = tasksViewModel::onCourseSelected
+            )
+        }
+
+        item {
+            TaskCatalogSelector(
+                label = "Grado y sección",
+                selectedId = state.selectedSectionId,
+                options = state.sections.map {
+                    it.id to "${it.grade} — ${it.name}"
+                },
+                enabled = formEnabled,
+                error = state.sectionError,
+                onSelect = tasksViewModel::onSectionSelected
+            )
+        }
+
         item {
             OutlinedTextField(
                 value = state.title,
                 onValueChange = tasksViewModel::onTitleChanged,
                 label = { Text("Título") },
-                enabled = !state.isSaving,
+                enabled = formEnabled,
                 singleLine = true,
                 isError = state.titleError != null,
                 supportingText = {
-                    state.titleError?.let { error ->
-                        Text(error)
+                    state.titleError?.let {
+                        Text(it)
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -143,7 +190,7 @@ fun TasksScreen() {
                 onValueChange = tasksViewModel::onDueDateChanged,
                 label = { Text("Fecha de vencimiento") },
                 placeholder = { Text("AAAA-MM-DD") },
-                enabled = !state.isSaving,
+                enabled = formEnabled,
                 singleLine = true,
                 isError = state.dueDateError != null,
                 supportingText = {
@@ -159,7 +206,9 @@ fun TasksScreen() {
         item {
             Button(
                 onClick = tasksViewModel::addTask,
-                enabled = !state.isSaving,
+                enabled = formEnabled &&
+                        state.courses.isNotEmpty() &&
+                        state.sections.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -171,6 +220,7 @@ fun TasksScreen() {
                 )
             }
         }
+
         if (state.editingTaskId != null) {
             item {
                 Text("Estás editando una tarea existente.")
@@ -233,6 +283,24 @@ fun TasksScreen() {
             items = visibleTasks,
             key = { it.id }
         ) { task ->
+            val courseName = if (task.courseId == null) {
+                "Sin asignar"
+            } else {
+                state.courses.firstOrNull {
+                    it.id == task.courseId
+                }?.name ?: "No disponible"
+            }
+
+            val sectionName = if (task.sectionId == null) {
+                "Sin asignar"
+            } else {
+                state.sections.firstOrNull {
+                    it.id == task.sectionId
+                }?.let {
+                    "${it.grade} — ${it.name}"
+                } ?: "No disponible"
+            }
+
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,8 +316,11 @@ fun TasksScreen() {
                     )
 
                     Text("Vence: ${task.dueDate}")
+                    Text("Curso: $courseName")
+                    Text("Grado y sección: $sectionName")
+
                     TextButton(
-                        enabled = !state.isSaving,
+                        enabled = formEnabled,
                         onClick = {
                             tasksViewModel.startEditing(task)
 
@@ -271,6 +342,63 @@ fun TasksScreen() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TaskCatalogSelector(
+    label: String,
+    selectedId: String?,
+    options: List<Pair<String, String>>,
+    enabled: Boolean,
+    error: String?,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    val selectedLabel = options.firstOrNull {
+        it.first == selectedId
+    }?.second
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge
+        )
+
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                enabled = enabled && options.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(selectedLabel ?: "Seleccionar")
+            }
+
+            DropdownMenu(
+                expanded = expanded && enabled,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.second) },
+                        onClick = {
+                            onSelect(option.first)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        error?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }

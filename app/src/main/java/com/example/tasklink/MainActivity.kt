@@ -7,7 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import com.example.tasklink.ui.navigation.TaskLinkNavigation
 import com.example.tasklink.util.AppRole
 import com.example.tasklink.util.SessionManager
-
+import com.example.tasklink.ui.theme.TaskLinkTheme
 class MainActivity : ComponentActivity() {
 
     private var openedRole: AppRole? = null
@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         openedRole = role
 
         setContent {
-            MaterialTheme {
+            TaskLinkTheme {
                 TaskLinkNavigation(
                     role = role,
                     onLogout = {

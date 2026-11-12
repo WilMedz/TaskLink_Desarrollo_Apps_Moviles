@@ -36,6 +36,7 @@ import com.example.tasklink.viewmodel.ScheduleViewModel
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import com.example.tasklink.ui.components.PageHeader
 
 @Composable
 fun ScheduleScreen() {
@@ -74,13 +75,12 @@ fun ScheduleScreen() {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text(
-                text = "Horario semanal",
-                style = MaterialTheme.typography.headlineMedium,
+            PageHeader(
+                title = "Horario académico",
+                subtitle = "Gestiona cursos, secciones y bloques de clase.",
                 modifier = Modifier.padding(top = 24.dp)
             )
         }
-
         if (state.isLoading) {
             item {
                 CircularProgressIndicator()

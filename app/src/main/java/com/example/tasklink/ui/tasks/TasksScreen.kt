@@ -39,7 +39,8 @@ import com.example.tasklink.data.repository.LocalTaskRepository
 import com.example.tasklink.domain.TaskFilter
 import com.example.tasklink.viewmodel.TasksViewModel
 import kotlinx.coroutines.launch
-
+import com.example.tasklink.ui.components.PageHeader
+import androidx.compose.material3.CardDefaults
 @Composable
 fun TasksScreen() {
     val applicationContext = LocalContext.current.applicationContext
@@ -118,9 +119,9 @@ fun TasksScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "Tareas",
-                style = MaterialTheme.typography.headlineMedium,
+            PageHeader(
+                title = "Tareas",
+                subtitle = "Organiza actividades por curso, sección y fecha.",
                 modifier = Modifier.padding(top = 24.dp)
             )
         }
@@ -304,7 +305,14 @@ fun TasksScreen() {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 4.dp)
+                    .padding(bottom =4.dp),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 0.dp
+                )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

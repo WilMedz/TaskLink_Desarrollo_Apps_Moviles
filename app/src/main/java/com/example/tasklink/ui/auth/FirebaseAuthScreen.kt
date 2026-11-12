@@ -27,7 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.repository.FirebaseEmailAuthRepository
 import com.example.tasklink.viewmodel.FirebaseAuthViewModel
-
+import com.example.tasklink.ui.components.PageHeader
 @Composable
 fun FirebaseAuthScreen() {
     val repository = remember {
@@ -54,9 +54,9 @@ fun FirebaseAuthScreen() {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Acceso con Firebase",
-            style = MaterialTheme.typography.headlineMedium
+        PageHeader(
+            title = "Acceso a tu cuenta",
+            subtitle = "Identificación mediante Firebase Authentication."
         )
 
         Text(

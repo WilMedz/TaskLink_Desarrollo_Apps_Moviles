@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -21,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.ui.location.LocationScreen
 import com.example.tasklink.ui.profile.ProfileScreen
 import com.example.tasklink.ui.schedule.ScheduleScreen
@@ -89,8 +89,8 @@ fun TaskLinkNavigation(
         ) {
             composable(AppDestination.HOME.route) {
                 SectionScreen(
-                    title = "TaskLink",
-                    description = "Perfil: ${roleLabel(role)}"
+                    title = "Inicio",
+                    description = "Perfil de acceso: ${roleLabel(role)}"
                 )
             }
 
@@ -155,14 +155,9 @@ private fun SectionScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyLarge
+        PageHeader(
+            title = title,
+            subtitle = description
         )
     }
 }

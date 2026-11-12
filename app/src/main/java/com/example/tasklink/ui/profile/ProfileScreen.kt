@@ -20,7 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.repository.PreferencesRepository
 import com.example.tasklink.viewmodel.ProfileViewModel
-
+import com.example.tasklink.ui.components.PageHeader
 @Composable
 fun ProfileScreen() {
     val applicationContext = LocalContext.current.applicationContext
@@ -45,9 +45,9 @@ fun ProfileScreen() {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Preferencias",
-            style = MaterialTheme.typography.headlineMedium
+        PageHeader(
+            title = "Preferencias",
+            subtitle = "Administra las opciones de tu cuenta."
         )
 
         Text(

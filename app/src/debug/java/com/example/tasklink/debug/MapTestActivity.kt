@@ -3,8 +3,8 @@ package com.example.tasklink.debug
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
 import com.example.tasklink.ui.location.LocationScreen
+import com.example.tasklink.ui.theme.TaskLinkTheme
 
 class MapTestActivity : ComponentActivity() {
 
@@ -12,7 +12,7 @@ class MapTestActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
+            TaskLinkTheme {
                 LocationScreen()
             }
         }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="primary">#A9C7FF</color>
+    <color name="primary_">#A9C7FF</color>
+    <color name="on_primary">#10285C</color>
+    <color name="secondary">#CBD5E1</color>
+    <color name="background">#0F1115</color>
+    <color name="error">#FFB4AB</color>
+
+    <color name="tl_surface">#181C24</color>
+    <color name="tl_on_surface">#F8FAFC</color>
+    <color name="tl_text_secondary">#CBD5E1</color>
+
+    <color name="tl_primary_container">#1E3A8A</color>
+    <color name="tl_on_primary_container">#DBEAFE</color>
+
+    <color name="tl_secondary_container">#273449</color>
+    <color name="tl_on_secondary_container">#E2E8F0</color>
+
+    <color name="tl_surface_variant">#252C38</color>
+    <color name="tl_outline">#94A3B8</color>
+    <color name="tl_outline_variant">#3B4658</color>
+
+    <color name="tl_on_error">#690005</color>
+    <color name="tl_error_container">#93000A</color>
+    <color name="tl_on_error_container">#FFDAD6</color>
+
+    <color name="tl_on_primary_secondary">#17324D</color>
+
+</resources>

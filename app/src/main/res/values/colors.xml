@@ -1,9 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#082142</color>
-    <color name="primary_">#1E3452</color>
+
+    <!-- Nombres existentes: se conservan para no romper los layouts -->
+    <color name="primary">#1D4ED8</color>
+    <color name="primary_">#1D4ED8</color>
     <color name="on_primary">#FFFFFF</color>
-    <color name="secondary">#2E9E6B</color>
-    <color name="background">#F7F9FC</color>
-    <color name="error">#BA1A1A</color>
+    <color name="secondary">#172554</color>
+    <color name="background">#F5F7FA</color>
+    <color name="error">#B42318</color>
+
+    <!-- Colores compartidos por XML y Compose -->
+    <color name="tl_surface">#FFFFFF</color>
+    <color name="tl_on_surface">#111827</color>
+    <color name="tl_text_secondary">#4B5563</color>
+
+    <color name="tl_primary_container">#DBEAFE</color>
+    <color name="tl_on_primary_container">#172554</color>
+
+    <color name="tl_secondary_container">#E8EDF7</color>
+    <color name="tl_on_secondary_container">#172554</color>
+
+    <color name="tl_surface_variant">#EEF2F6</color>
+    <color name="tl_outline">#64748B</color>
+    <color name="tl_outline_variant">#D8DEE8</color>
+
+    <color name="tl_on_error">#FFFFFF</color>
+    <color name="tl_error_container">#FEE4E2</color>
+    <color name="tl_on_error_container">#7A271A</color>
+
+    <color name="tl_on_primary_secondary">#D0E4FF</color>
+
 </resources>

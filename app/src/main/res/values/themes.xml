@@ -1,10 +1,44 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.TASKLINK" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#1E5AA8</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#2E9E6B</item>
+<resources>
+
+    <style
+        name="Base.Theme.TASKLINK"
+        parent="Theme.Material3.DayNight.NoActionBar">
+
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+
+        <item name="colorPrimaryContainer">
+            @color/tl_primary_container
+        </item>
+
+        <item name="colorOnPrimaryContainer">
+            @color/tl_on_primary_container
+        </item>
+
+        <item name="colorSecondary">@color/secondary</item>
+
+        <item name="colorSurface">@color/tl_surface</item>
+        <item name="colorOnSurface">@color/tl_on_surface</item>
+
+        <item name="colorSurfaceVariant">
+            @color/tl_surface_variant
+        </item>
+
+        <item name="colorOnSurfaceVariant">
+            @color/tl_text_secondary
+        </item>
+
+        <item name="colorOutline">@color/tl_outline</item>
+        <item name="colorError">@color/error</item>
+
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:textColorPrimary">@color/tl_on_surface</item>
+        <item name="android:textColorSecondary">@color/tl_text_secondary</item>
+
     </style>
 
-    <style name="Theme.TASKLINK" parent="Base.Theme.TASKLINK" />
+    <style
+        name="Theme.TASKLINK"
+        parent="Base.Theme.TASKLINK" />
+
 </resources>

@@ -8,14 +8,20 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,12 +102,10 @@ fun LocationScreen(
 
             locationViewModel.updatePermissionState(granted)
 
-            if (
-                privacyAccepted &&
-                granted &&
-                lifecycleOwner.lifecycle.currentState
-                    .isAtLeast(Lifecycle.State.RESUMED)
-            ) {
+            val screenIsActive = lifecycleOwner.lifecycle.currentState
+                .isAtLeast(Lifecycle.State.RESUMED)
+
+            if (privacyAccepted && granted && screenIsActive) {
                 locationViewModel.startLocationUpdates()
             } else {
                 locationViewModel.stopLocationUpdates()
@@ -180,33 +184,80 @@ fun LocationScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "Puntos de demostración. " +
-                        "Aún no representan ubicaciones verificadas del colegio.",
-                modifier = Modifier.padding(12.dp)
+                .padding(16.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 0.dp
+            ),
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
             )
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Mapa",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Text(
+                    text = "Puntos de demostración. " +
+                            "Aún no representan ubicaciones verificadas del colegio.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Card(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 0.dp
+            ),
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Puedes consultar el mapa sin compartir tu ubicación."
+                    text = "Tu ubicación",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Text(
+                    text = "Puedes consultar el mapa sin compartir tu ubicación.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (!privacyAccepted) {
                     Text(
-                        "Si lo autorizas, mostraremos tu posición " +
-                                "mientras esta pantalla esté activa."
+                        text = "Si lo autorizas, mostraremos tu posición " +
+                                "mientras esta pantalla esté activa.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Button(
@@ -221,7 +272,11 @@ fun LocationScreen(
                                     )
                                 )
                             }
-                        }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text("Usar mi ubicación")
                     }
@@ -229,15 +284,21 @@ fun LocationScreen(
                     OutlinedButton(
                         onClick = {
                             locationViewModel.setPrivacyConsent(false)
-                        }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text("Dejar de usar mi ubicación")
                     }
 
                     if (!hasPermission) {
                         Text(
-                            "No se ha concedido el permiso. " +
-                                    "Puedes continuar usando el mapa."
+                            text = "No se ha concedido el permiso. " +
+                                    "Puedes continuar usando el mapa.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Button(
@@ -248,7 +309,11 @@ fun LocationScreen(
                                         Manifest.permission.ACCESS_COARSE_LOCATION
                                     )
                                 )
-                            }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Text("Solicitar permiso")
                         }
@@ -259,8 +324,10 @@ fun LocationScreen(
                                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:${context.packageName}")
                                 )
+
                                 context.startActivity(intent)
-                            }
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Abrir ajustes de la aplicación")
                         }
@@ -272,30 +339,42 @@ fun LocationScreen(
                         locationError == null
                     ) {
                         Text(
-                            "Esperando ubicación. Comprueba que la ubicación " +
-                                    "del dispositivo esté activada."
+                            text = "Esperando ubicación. Comprueba que la " +
+                                    "ubicación del dispositivo esté activada.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    userLocation?.let { coordinates ->
-                        Button(
-                            onClick = {
-                                cameraPositionState.position =
-                                    CameraPosition.fromLatLngZoom(
-                                        LatLng(
-                                            coordinates.first,
-                                            coordinates.second
-                                        ),
-                                        16f
-                                    )
+                    if (showMyLocation) {
+                        userLocation?.let { coordinates ->
+                            Button(
+                                onClick = {
+                                    cameraPositionState.position =
+                                        CameraPosition.fromLatLngZoom(
+                                            LatLng(
+                                                coordinates.first,
+                                                coordinates.second
+                                            ),
+                                            16f
+                                        )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Text("Centrar en mi ubicación")
                             }
-                        ) {
-                            Text("Centrar en mi ubicación")
                         }
                     }
 
-                    locationError?.let {
-                        Text(it)
+                    locationError?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }

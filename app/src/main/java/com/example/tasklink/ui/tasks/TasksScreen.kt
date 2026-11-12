@@ -41,6 +41,11 @@ import com.example.tasklink.viewmodel.TasksViewModel
 import kotlinx.coroutines.launch
 import com.example.tasklink.ui.components.PageHeader
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
 @Composable
 fun TasksScreen() {
     val applicationContext = LocalContext.current.applicationContext
@@ -113,21 +118,28 @@ fun TasksScreen() {
 
     LazyColumn(
         state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 24.dp,
+            top = 24.dp,
+            end = 24.dp,
+            bottom = 32.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             PageHeader(
                 title = "Tareas",
                 subtitle = "Organiza actividades por curso, sección y fecha.",
-                modifier = Modifier.padding(top = 24.dp)
             )
         }
 
         item {
-            Text("Almacenamiento local en este dispositivo.")
+            Text(
+                text = "Almacenamiento local en este dispositivo.",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (
@@ -210,7 +222,10 @@ fun TasksScreen() {
                 enabled = formEnabled &&
                         state.courses.isNotEmpty() &&
                         state.sections.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.medium
             ) {
                 Text(
                     when {
@@ -307,6 +322,10 @@ fun TasksScreen() {
                     .fillMaxWidth()
                     .padding(bottom =4.dp),
                 shape = MaterialTheme.shapes.large,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                ),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 ),
@@ -327,26 +346,34 @@ fun TasksScreen() {
                     Text("Curso: $courseName")
                     Text("Grado y sección: $sectionName")
 
-                    TextButton(
-                        enabled = formEnabled,
-                        onClick = {
-                            tasksViewModel.startEditing(task)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(
+                            enabled = formEnabled,
+                            onClick = {
+                                tasksViewModel.startEditing(task)
 
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(0)
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(0)
+                                }
                             }
+                        ) {
+                            Text("Editar")
                         }
-                    ) {
-                        Text("Editar")
-                    }
 
-                    TextButton(
-                        enabled = !state.isSaving,
-                        onClick = {
-                            tasksViewModel.requestDeletion(task)
+                        TextButton(
+                            enabled = !state.isSaving,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            onClick = {
+                                tasksViewModel.requestDeletion(task)
+                            }
+                        ) {
+                            Text("Eliminar")
                         }
-                    ) {
-                        Text("Eliminar")
                     }
                 }
             }

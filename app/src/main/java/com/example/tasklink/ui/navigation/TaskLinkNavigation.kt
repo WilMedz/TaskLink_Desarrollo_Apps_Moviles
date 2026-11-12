@@ -26,6 +26,8 @@ import com.example.tasklink.ui.profile.ProfileScreen
 import com.example.tasklink.ui.schedule.ScheduleScreen
 import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.util.AppRole
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
 
 private enum class AppDestination(
     val route: String,
@@ -50,9 +52,19 @@ fun TaskLinkNavigation(
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
+            ) {
                 AppDestination.entries.forEach { destination ->
                     NavigationBarItem(
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         selected = currentDestination
                             ?.hierarchy
                             ?.any {
@@ -88,9 +100,28 @@ fun TaskLinkNavigation(
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(AppDestination.HOME.route) {
-                SectionScreen(
-                    title = "Inicio",
-                    description = "Perfil de acceso: ${roleLabel(role)}"
+                RoleHomeScreen(
+                    role = role,
+                    onTasks = {
+                        navController.navigate(AppDestination.TASKS.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSchedule = {
+                        navController.navigate(AppDestination.SCHEDULE.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onMap = {
+                        navController.navigate(AppDestination.MAP.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onProfile = {
+                        navController.navigate(AppDestination.PROFILE.route) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
 

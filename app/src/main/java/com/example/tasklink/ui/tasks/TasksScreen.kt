@@ -1,18 +1,26 @@
 package com.example.tasklink.ui.tasks
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -20,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,15 +46,10 @@ import com.example.tasklink.data.local.room.TaskLinkDatabase
 import com.example.tasklink.data.repository.LocalAcademicCatalogRepository
 import com.example.tasklink.data.repository.LocalTaskRepository
 import com.example.tasklink.domain.TaskFilter
+import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.viewmodel.TasksViewModel
 import kotlinx.coroutines.launch
-import com.example.tasklink.ui.components.PageHeader
-import androidx.compose.material3.CardDefaults
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.ButtonDefaults
+
 @Composable
 fun TasksScreen() {
     val applicationContext = LocalContext.current.applicationContext
@@ -74,10 +78,13 @@ fun TasksScreen() {
     )
 
     val state by tasksViewModel.uiState.collectAsStateWithLifecycle()
+
     val visibleTasks = state.visibleTasks
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+
     val formEnabled = !state.isSaving && !state.isLoading
+    val isEditing = state.editingTaskId != null
 
     state.pendingDeletion?.let { task ->
         AlertDialog(
@@ -94,7 +101,10 @@ fun TasksScreen() {
             confirmButton = {
                 TextButton(
                     enabled = !state.isSaving,
-                    onClick = tasksViewModel::confirmDeletion
+                    onClick = tasksViewModel::confirmDeletion,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
                     Text(
                         if (state.isSaving) {
@@ -120,140 +130,165 @@ fun TasksScreen() {
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 24.dp,
+            start = 20.dp,
             top = 24.dp,
-            end = 24.dp,
+            end = 20.dp,
             bottom = 32.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
             PageHeader(
                 title = "Tareas",
-                subtitle = "Organiza actividades por curso, sección y fecha.",
+                subtitle = "Organiza tus actividades académicas."
             )
         }
 
         item {
-            Text(
-                text = "Almacenamiento local en este dispositivo.",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (
-            !state.isLoading &&
-            (state.courses.isEmpty() || state.sections.isEmpty())
-        ) {
-            item {
-                Text(
-                    "Registra cursos y secciones en Horario " +
-                            "antes de guardar una tarea."
-                )
-            }
-        }
-
-        item {
-            TaskCatalogSelector(
-                label = "Curso",
-                selectedId = state.selectedCourseId,
-                options = state.courses.map {
-                    it.id to it.name
-                },
-                enabled = formEnabled,
-                error = state.courseError,
-                onSelect = tasksViewModel::onCourseSelected
-            )
-        }
-
-        item {
-            TaskCatalogSelector(
-                label = "Grado y sección",
-                selectedId = state.selectedSectionId,
-                options = state.sections.map {
-                    it.id to "${it.grade} — ${it.name}"
-                },
-                enabled = formEnabled,
-                error = state.sectionError,
-                onSelect = tasksViewModel::onSectionSelected
-            )
-        }
-
-        item {
-            OutlinedTextField(
-                value = state.title,
-                onValueChange = tasksViewModel::onTitleChanged,
-                label = { Text("Título") },
-                enabled = formEnabled,
-                singleLine = true,
-                isError = state.titleError != null,
-                supportingText = {
-                    state.titleError?.let {
-                        Text(it)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        item {
-            OutlinedTextField(
-                value = state.dueDate,
-                onValueChange = tasksViewModel::onDueDateChanged,
-                label = { Text("Fecha de vencimiento") },
-                placeholder = { Text("AAAA-MM-DD") },
-                enabled = formEnabled,
-                singleLine = true,
-                isError = state.dueDateError != null,
-                supportingText = {
-                    Text(
-                        state.dueDateError
-                            ?: "Formato: año-mes-día."
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        item {
-            Button(
-                onClick = tasksViewModel::addTask,
-                enabled = formEnabled &&
-                        state.courses.isNotEmpty() &&
-                        state.sections.isNotEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-                shape = MaterialTheme.shapes.medium
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Text(
-                    when {
-                        state.isSaving -> "Procesando..."
-                        state.editingTaskId != null -> "Guardar cambios"
-                        else -> "Guardar tarea"
-                    }
+                    text = "Tus registros se guardan en este dispositivo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
 
-        if (state.editingTaskId != null) {
-            item {
-                Text("Estás editando una tarea existente.")
+        item {
+            TaskSurface {
+                Text(
+                    text = if (isEditing) {
+                        "Editar actividad"
+                    } else {
+                        "Nueva actividad"
+                    },
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-                TextButton(
-                    onClick = tasksViewModel::cancelEditing,
-                    enabled = !state.isSaving
+                Text(
+                    text = "Selecciona el curso, la sección " +
+                            "y la fecha de entrega.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (
+                    !state.isLoading &&
+                    (state.courses.isEmpty() || state.sections.isEmpty())
                 ) {
-                    Text("Cancelar edición")
+                    Text(
+                        text = "Registra cursos y secciones en Horario " +
+                                "antes de guardar una tarea.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                TaskCatalogSelector(
+                    label = "Curso",
+                    selectedId = state.selectedCourseId,
+                    options = state.courses.map {
+                        it.id to it.name
+                    },
+                    enabled = formEnabled,
+                    error = state.courseError,
+                    onSelect = tasksViewModel::onCourseSelected
+                )
+
+                TaskCatalogSelector(
+                    label = "Grado y sección",
+                    selectedId = state.selectedSectionId,
+                    options = state.sections.map {
+                        it.id to "${it.grade} — ${it.name}"
+                    },
+                    enabled = formEnabled,
+                    error = state.sectionError,
+                    onSelect = tasksViewModel::onSectionSelected
+                )
+
+                OutlinedTextField(
+                    value = state.title,
+                    onValueChange = tasksViewModel::onTitleChanged,
+                    label = {
+                        Text("Título de la actividad")
+                    },
+                    enabled = formEnabled,
+                    singleLine = true,
+                    isError = state.titleError != null,
+                    supportingText = {
+                        state.titleError?.let {
+                            Text(it)
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = state.dueDate,
+                    onValueChange = tasksViewModel::onDueDateChanged,
+                    label = {
+                        Text("Fecha de entrega")
+                    },
+                    placeholder = {
+                        Text("AAAA-MM-DD")
+                    },
+                    enabled = formEnabled,
+                    singleLine = true,
+                    isError = state.dueDateError != null,
+                    supportingText = {
+                        Text(
+                            state.dueDateError
+                                ?: "Formato: año-mes-día."
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = tasksViewModel::addTask,
+                    enabled = formEnabled &&
+                            state.courses.isNotEmpty() &&
+                            state.sections.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        when {
+                            state.isSaving -> "Procesando..."
+                            isEditing -> "Guardar cambios"
+                            else -> "Guardar tarea"
+                        }
+                    )
+                }
+
+                if (isEditing) {
+                    TextButton(
+                        onClick = tasksViewModel::cancelEditing,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cancelar edición")
+                    }
                 }
             }
         }
 
         state.message?.let { message ->
             item {
-                Column {
-                    Text(message)
+                TaskSurface {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
 
                     TextButton(
                         onClick = tasksViewModel::dismissMessage
@@ -261,6 +296,33 @@ fun TasksScreen() {
                         Text("Cerrar mensaje")
                     }
                 }
+            }
+        }
+
+        item {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Tus actividades",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                Text(
+                    text = if (state.isLoading) {
+                        "Cargando actividades..."
+                    } else {
+                        val count = visibleTasks.size
+
+                        if (count == 1) {
+                            "1 actividad en este filtro"
+                        } else {
+                            "$count actividades en este filtro"
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -279,7 +341,8 @@ fun TasksScreen() {
                         },
                         label = {
                             Text(filter.label)
-                        }
+                        },
+                        shape = RoundedCornerShape(12.dp)
                     )
                 }
             }
@@ -291,7 +354,19 @@ fun TasksScreen() {
             }
         } else if (visibleTasks.isEmpty()) {
             item {
-                Text("No hay tareas para este filtro.")
+                TaskSurface {
+                    Text(
+                        text = "No hay actividades aquí",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    Text(
+                        text = "Prueba otro filtro o registra " +
+                                "una actividad en el formulario.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -317,67 +392,97 @@ fun TasksScreen() {
                 } ?: "No disponible"
             }
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom =4.dp),
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                ),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 0.dp
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            TaskSurface {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
                     Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.titleMedium
+                        text = courseName,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 6.dp
+                        )
                     )
+                }
 
-                    Text("Vence: ${task.dueDate}")
-                    Text("Curso: $courseName")
-                    Text("Grado y sección: $sectionName")
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                Text(
+                    text = "Entrega: ${task.dueDate}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "Grado y sección: $sectionName",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(
+                        enabled = formEnabled,
+                        onClick = {
+                            tasksViewModel.startEditing(task)
+
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(0)
+                            }
+                        }
                     ) {
-                        TextButton(
-                            enabled = formEnabled,
-                            onClick = {
-                                tasksViewModel.startEditing(task)
+                        Text("Editar")
+                    }
 
-                                coroutineScope.launch {
-                                    listState.animateScrollToItem(0)
-                                }
-                            }
-                        ) {
-                            Text("Editar")
-                        }
-
-                        TextButton(
-                            enabled = !state.isSaving,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            onClick = {
-                                tasksViewModel.requestDeletion(task)
-                            }
-                        ) {
-                            Text("Eliminar")
-                        }
+                    TextButton(
+                        enabled = !state.isSaving,
+                        onClick = {
+                            tasksViewModel.requestDeletion(task)
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("Eliminar")
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TaskSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content
+        )
     }
 }
 
@@ -390,13 +495,16 @@ private fun TaskCatalogSelector(
     error: String?,
     onSelect: (String) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember {
+        mutableStateOf(false)
+    }
 
     val selectedLabel = options.firstOrNull {
         it.first == selectedId
     }?.second
 
     Column(
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
@@ -404,22 +512,35 @@ private fun TaskCatalogSelector(
             style = MaterialTheme.typography.labelLarge
         )
 
-        Box {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
             OutlinedButton(
-                onClick = { expanded = true },
+                onClick = {
+                    expanded = true
+                },
                 enabled = enabled && options.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Text(selectedLabel ?: "Seleccionar")
+                Text(
+                    text = selectedLabel ?: "Seleccionar"
+                )
             }
 
             DropdownMenu(
                 expanded = expanded && enabled,
-                onDismissRequest = { expanded = false }
+                onDismissRequest = {
+                    expanded = false
+                }
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(option.second) },
+                        text = {
+                            Text(option.second)
+                        },
                         onClick = {
                             onSelect(option.first)
                             expanded = false
@@ -429,9 +550,10 @@ private fun TaskCatalogSelector(
             }
         }
 
-        error?.let {
+        error?.let { message ->
             Text(
-                text = it,
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
         }

@@ -1,60 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
-
-
-        <activity
-            android:name="com.example.tasklink.debug.UiPreviewActivity"
-            android:exported="true"
-            android:label="TaskLink - Prueba de interfaz">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-        </activity>
-
-        <activity
-            android:name="com.example.tasklink.debug.MapTestActivity"
-            android:exported="true"
-            android:label="TaskLink - Prueba de mapa">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-
-
-        </activity>
-
-
-        <activity
-            android:name="com.example.tasklink.debug.FirebaseAuthTestActivity"
-            android:exported="true"
-            android:label="TaskLink - Prueba de Firebase">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-        </activity>
-
-        <activity
-            android:name="com.example.tasklink.debug.BackendIdentityTestActivity"
-            android:exported="true"
-            android:label="TaskLink - Prueba backend">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-        </activity>
-
-    </application>
+    <application />
 
 </manifest>

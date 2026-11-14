@@ -1,22 +1,28 @@
 package com.example.tasklink.ui.schedule
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,11 +38,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.local.room.TaskLinkDatabase
 import com.example.tasklink.data.repository.LocalAcademicCatalogRepository
 import com.example.tasklink.data.repository.LocalScheduleRepository
+import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.viewmodel.ScheduleViewModel
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
-import com.example.tasklink.ui.components.PageHeader
 
 @Composable
 fun ScheduleScreen() {
@@ -69,18 +75,56 @@ fun ScheduleScreen() {
     val enabled = !state.isLoading && !state.isSaving
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            top = 24.dp,
+            end = 20.dp,
+            bottom = 32.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
             PageHeader(
-                title = "Horario académico",
-                subtitle = "Gestiona cursos, secciones y bloques de clase.",
-                modifier = Modifier.padding(top = 24.dp)
+                title = "Horario",
+                subtitle = "Organiza tus cursos, secciones y clases."
             )
         }
+
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Tu organización académica",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    Text(
+                        text = "Los registros actuales se guardan " +
+                                "en este dispositivo.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    if (!state.isLoading) {
+                        Text(
+                            text = "${state.courses.size} cursos · " +
+                                    "${state.sections.size} secciones · " +
+                                    "${state.blocks.size} clases",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+
         if (state.isLoading) {
             item {
                 CircularProgressIndicator()
@@ -89,8 +133,11 @@ fun ScheduleScreen() {
 
         state.message?.let { message ->
             item {
-                Column {
-                    Text(message)
+                ScheduleSurface {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
 
                     TextButton(
                         onClick = scheduleViewModel::dismissMessage
@@ -102,26 +149,27 @@ fun ScheduleScreen() {
         }
 
         item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Registrar curso",
-                    style = MaterialTheme.typography.titleLarge
+            ScheduleSurface {
+                ScheduleFormHeader(
+                    step = "01",
+                    title = "Registra un curso",
+                    description = "Agrega una asignatura a tu catálogo."
                 )
 
-                OutlinedTextField(
+                ScheduleField(
                     value = state.courseName,
                     onValueChange = scheduleViewModel::onCourseNameChanged,
-                    label = { Text("Nombre del curso") },
-                    enabled = enabled,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Nombre del curso",
+                    enabled = enabled
                 )
 
                 Button(
                     onClick = scheduleViewModel::addCourse,
-                    enabled = enabled
+                    enabled = enabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Registrar curso")
                 }
@@ -129,43 +177,36 @@ fun ScheduleScreen() {
         }
 
         item {
-            HorizontalDivider()
-        }
-
-        item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Registrar sección",
-                    style = MaterialTheme.typography.titleLarge
+            ScheduleSurface {
+                ScheduleFormHeader(
+                    step = "02",
+                    title = "Registra una sección",
+                    description = "Define el grado y la sección."
                 )
 
-                OutlinedTextField(
+                ScheduleField(
                     value = state.grade,
                     onValueChange = scheduleViewModel::onGradeChanged,
-                    label = { Text("Grado y nivel") },
-                    placeholder = {
-                        Text("Primero de secundaria")
-                    },
-                    enabled = enabled,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Grado y nivel",
+                    placeholder = "Primero de secundaria",
+                    enabled = enabled
                 )
 
-                OutlinedTextField(
+                ScheduleField(
                     value = state.sectionName,
                     onValueChange = scheduleViewModel::onSectionNameChanged,
-                    label = { Text("Sección") },
-                    placeholder = { Text("A") },
-                    enabled = enabled,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Sección",
+                    placeholder = "A",
+                    enabled = enabled
                 )
 
                 Button(
                     onClick = scheduleViewModel::addSection,
-                    enabled = enabled
+                    enabled = enabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Registrar sección")
                 }
@@ -173,16 +214,11 @@ fun ScheduleScreen() {
         }
 
         item {
-            HorizontalDivider()
-        }
-
-        item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Registrar clase",
-                    style = MaterialTheme.typography.titleLarge
+            ScheduleSurface {
+                ScheduleFormHeader(
+                    step = "03",
+                    title = "Programa una clase",
+                    description = "Selecciona el curso, el día y las horas."
                 )
 
                 if (
@@ -190,7 +226,10 @@ fun ScheduleScreen() {
                     (state.courses.isEmpty() || state.sections.isEmpty())
                 ) {
                     Text(
-                        "Registra al menos un curso y una sección para crear el horario."
+                        text = "Registra al menos un curso y una sección " +
+                                "antes de guardar una clase.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -215,7 +254,7 @@ fun ScheduleScreen() {
                 )
 
                 ScheduleSelector(
-                    label = "Día",
+                    label = "Día de la semana",
                     selectedId = state.selectedDay.name,
                     options = DayOfWeek.values().map {
                         it.name to dayLabel(it)
@@ -228,27 +267,26 @@ fun ScheduleScreen() {
                     }
                 )
 
-                OutlinedTextField(
+                ScheduleField(
                     value = state.startTime,
                     onValueChange = scheduleViewModel::onStartTimeChanged,
-                    label = { Text("Hora inicial") },
-                    placeholder = { Text("08:00") },
-                    enabled = enabled,
-                    singleLine = true,
-                    supportingText = {
-                        Text("Formato de 24 horas: HH:mm")
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Hora inicial",
+                    placeholder = "08:00",
+                    enabled = enabled
                 )
 
-                OutlinedTextField(
+                ScheduleField(
                     value = state.endTime,
                     onValueChange = scheduleViewModel::onEndTimeChanged,
-                    label = { Text("Hora final") },
-                    placeholder = { Text("09:00") },
-                    enabled = enabled,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Hora final",
+                    placeholder = "09:00",
+                    enabled = enabled
+                )
+
+                Text(
+                    text = "Utiliza el formato de 24 horas: HH:mm.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Button(
@@ -256,7 +294,10 @@ fun ScheduleScreen() {
                     enabled = enabled &&
                             state.courses.isNotEmpty() &&
                             state.sections.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Text(
                         if (state.isSaving) {
@@ -270,18 +311,36 @@ fun ScheduleScreen() {
         }
 
         item {
-            HorizontalDivider()
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Clases registradas",
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-            Text(
-                text = "Clases registradas",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(top = 16.dp)
-            )
+                Text(
+                    text = "Consulta los bloques de tu horario.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         if (!state.isLoading && state.blocks.isEmpty()) {
             item {
-                Text("Todavía no hay clases registradas.")
+                ScheduleSurface {
+                    Text(
+                        text = "Tu horario está por comenzar",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    Text(
+                        text = "Registra una clase para verla aquí.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -297,33 +356,122 @@ fun ScheduleScreen() {
                 it.id == block.sectionId
             }
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            ScheduleSurface {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
                     Text(
-                        text = course?.name ?: "Curso no disponible",
-                        style = MaterialTheme.typography.titleMedium
+                        text = dayLabel(block.day),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = 6.dp
+                        )
                     )
-
-                    Text(
-                        text = section?.let {
-                            "${it.grade} — Sección ${it.name}"
-                        } ?: "Sección no disponible"
-                    )
-
-                    Text(dayLabel(block.day))
-
-                    Text("${block.startTime} – ${block.endTime}")
                 }
+
+                Text(
+                    text = course?.name ?: "Curso no disponible",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                Text(
+                    text = section?.let {
+                        "${it.grade} — Sección ${it.name}"
+                    } ?: "Sección no disponible",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "${block.startTime} – ${block.endTime}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }
+}
+
+@Composable
+private fun ScheduleSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun ScheduleFormHeader(
+    step: String,
+    title: String,
+    description: String
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "PASO $step",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ScheduleField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    placeholder: String = ""
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = {
+            Text(label)
+        },
+        placeholder = {
+            Text(placeholder)
+        },
+        enabled = enabled,
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable
@@ -334,13 +482,16 @@ private fun ScheduleSelector(
     enabled: Boolean,
     onSelect: (String) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember {
+        mutableStateOf(false)
+    }
 
     val selectedLabel = options.firstOrNull {
         it.first == selectedId
     }?.second
 
     Column(
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
@@ -348,14 +499,21 @@ private fun ScheduleSelector(
             style = MaterialTheme.typography.labelLarge
         )
 
-        Box {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
             OutlinedButton(
-                onClick = { expanded = true },
+                onClick = {
+                    expanded = true
+                },
                 enabled = enabled && options.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Text(
-                    selectedLabel ?: if (options.isEmpty()) {
+                    text = selectedLabel ?: if (options.isEmpty()) {
                         "Sin opciones disponibles"
                     } else {
                         "Seleccionar"
@@ -365,11 +523,15 @@ private fun ScheduleSelector(
 
             DropdownMenu(
                 expanded = expanded && enabled,
-                onDismissRequest = { expanded = false }
+                onDismissRequest = {
+                    expanded = false
+                }
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(option.second) },
+                        text = {
+                            Text(option.second)
+                        },
                         onClick = {
                             onSelect(option.first)
                             expanded = false

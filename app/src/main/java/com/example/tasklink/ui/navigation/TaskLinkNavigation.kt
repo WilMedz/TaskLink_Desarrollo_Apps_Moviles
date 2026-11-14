@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -21,7 +20,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -206,27 +204,9 @@ fun TaskLinkNavigation(
             }
 
             composable(AppDestination.PROFILE.route) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    TextButton(
-                        onClick = onLogout,
-                        modifier = Modifier.padding(
-                            horizontal = 16.dp
-                        ),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Text("Cerrar sesión")
-                    }
-
-                    Box(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        ProfileScreen()
-                    }
-                }
+                ProfileScreen(
+                    onLogout = onLogout
+                )
             }
         }
     }

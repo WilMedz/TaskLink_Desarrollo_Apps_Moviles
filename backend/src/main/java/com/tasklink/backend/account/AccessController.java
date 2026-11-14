@@ -1,9 +1,5 @@
 package com.tasklink.backend.account;
 
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,20 +10,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class AccessController {
 
-    private final List<Map.Entry<String, String>> accounts;
+    private final UserAccountRepository repository;
 
-    public AccessController(
-            @Value("${app.access.admin-uid:}") String adminUid,
-            @Value("${app.access.docente-uid:}") String docenteUid,
-            @Value("${app.access.estudiante-uid:}") String estudianteUid,
-            @Value("${app.access.tutor-uid:}") String tutorUid
-    ) {
-        accounts = List.of(
-                Map.entry(adminUid.trim(), "ADMIN"),
-                Map.entry(docenteUid.trim(), "DOCENTE"),
-                Map.entry(estudianteUid.trim(), "ESTUDIANTE"),
-                Map.entry(tutorUid.trim(), "TUTOR")
-        );
+    public AccessController(UserAccountRepository repository) {
+        this.repository = repository;
     }
 
     @GetMapping("/api/access")
@@ -39,31 +25,29 @@ public class AccessController {
         );
 
         if (!emailVerified) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "El correo debe estar verificado."
-            );
+            throw forbidden("El correo debe estar verificado.");
         }
 
-        String uid = jwt.getSubject();
+        UserAccount account = repository.findById(jwt.getSubject())
+                .orElseThrow(() ->
+                        forbidden("La cuenta no tiene un rol asignado.")
+                );
 
-        List<String> roles = accounts.stream()
-                .filter(account -> !account.getKey().isBlank())
-                .filter(account -> account.getKey().equals(uid))
-                .map(Map.Entry::getValue)
-                .toList();
-
-        if (roles.size() != 1) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "La cuenta no tiene una asignación de rol válida."
-            );
+        if (!account.isActive()) {
+            throw forbidden("La cuenta está desactivada.");
         }
 
         return new AccessResponse(
-                uid,
-                roles.get(0),
+                account.getUid(),
+                account.getRole().name(),
                 true
+        );
+    }
+
+    private ResponseStatusException forbidden(String message) {
+        return new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                message
         );
     }
 

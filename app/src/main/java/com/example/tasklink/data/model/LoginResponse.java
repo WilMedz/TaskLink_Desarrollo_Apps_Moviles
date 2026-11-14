@@ -9,6 +9,8 @@ public class LoginResponse {
     public String codigoEstudiante;
     public long seccionId;
 
+    public String firebaseUid;
+
     public String getNombreCompleto() {
         String n = nombres == null ? "" : nombres;
         String a = apellidos == null ? "" : apellidos;

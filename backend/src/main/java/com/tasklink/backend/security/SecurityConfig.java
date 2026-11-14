@@ -38,7 +38,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/me"
+                                "/api/me",
+                                "/api/access"
                         ).authenticated()
                         .anyRequest().denyAll()
                 )

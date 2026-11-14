@@ -21,6 +21,7 @@ public class SecureStorage {
     private static final String K_SECCION = "seccion_id";
     private static final String K_CODIGO = "codigo_estudiante";
     private static final String K_NOTIF = "notificaciones";
+    private static final String K_FIREBASE_UID = "firebase_uid";
 
     private final SharedPreferences prefs;
 
@@ -46,6 +47,7 @@ public class SecureStorage {
                 .putLong(K_USER_ID, r.usuarioId)
                 .putLong(K_SECCION, r.seccionId)
                 .putString(K_CODIGO, r.codigoEstudiante)
+                .putString(K_FIREBASE_UID, r.firebaseUid)
                 .apply();
     }
 
@@ -64,6 +66,9 @@ public class SecureStorage {
     public String getCodigoEstudiante() { return prefs.getString(K_CODIGO, null); }
 
     public boolean notificacionesActivas() { return prefs.getBoolean(K_NOTIF, true); }
+    public String getFirebaseUid() {
+        return prefs.getString(K_FIREBASE_UID, null);
+    }
 
     public void setNotificaciones(boolean activas) {
         prefs.edit().putBoolean(K_NOTIF, activas).apply();
@@ -73,6 +78,7 @@ public class SecureStorage {
         prefs.edit()
                 .remove(K_TOKEN).remove(K_ROL).remove(K_NOMBRES)
                 .remove(K_USER_ID).remove(K_SECCION).remove(K_CODIGO)
+                .remove(K_FIREBASE_UID)
                 .apply();
     }
 }

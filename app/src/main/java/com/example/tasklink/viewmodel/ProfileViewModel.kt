@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.tasklink.data.repository.PreferencesRepository
+import com.example.tasklink.data.repository.ProfileAccount
+import com.example.tasklink.data.repository.ProfileAccountException
+import com.example.tasklink.data.repository.ProfileAccountRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,11 +20,15 @@ data class ProfileUiState(
     val notificationsEnabled: Boolean = true,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    val account: ProfileAccount? = null,
+    val isAccountLoading: Boolean = false,
+    val accountMessage: String? = null
 )
 
 class ProfileViewModel(
-    private val repository: PreferencesRepository
+    private val repository: PreferencesRepository,
+    private val accountRepository: ProfileAccountRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -30,7 +37,11 @@ class ProfileViewModel(
     init {
         viewModelScope.launch {
             repository.notificationsEnabled
-                .catch {
+                .catch { exception ->
+                    if (exception is CancellationException) {
+                        throw exception
+                    }
+
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
@@ -47,12 +58,66 @@ class ProfileViewModel(
                     }
                 }
         }
+
+        if (accountRepository != null) {
+            refreshAccount()
+        }
+    }
+
+    fun refreshAccount() {
+        val source = accountRepository ?: return
+
+        if (_uiState.value.isAccountLoading) {
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                account = null,
+                isAccountLoading = true,
+                accountMessage = null
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val account = source.loadAccount()
+
+                _uiState.update {
+                    it.copy(
+                        account = account,
+                        isAccountLoading = false,
+                        accountMessage = null
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: ProfileAccountException) {
+                _uiState.update {
+                    it.copy(
+                        isAccountLoading = false,
+                        accountMessage = exception.message
+                            ?: "No se pudo comprobar la cuenta."
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isAccountLoading = false,
+                        accountMessage = "No se pudo consultar la cuenta. " +
+                                "Comprueba tu conexión y vuelve a intentarlo."
+                    )
+                }
+            }
+        }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         val current = _uiState.value
 
-        if (current.isLoading || current.isSaving) return
+        if (current.isLoading || current.isSaving) {
+            return
+        }
 
         _uiState.update {
             it.copy(
@@ -86,10 +151,14 @@ class ProfileViewModel(
 
     companion object {
         fun factory(
-            repository: PreferencesRepository
+            repository: PreferencesRepository,
+            accountRepository: ProfileAccountRepository? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                ProfileViewModel(repository)
+                ProfileViewModel(
+                    repository = repository,
+                    accountRepository = accountRepository
+                )
             }
         }
     }

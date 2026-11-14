@@ -35,6 +35,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tasklink.data.repository.PreferencesRepository
 import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.viewmodel.ProfileViewModel
+import com.example.tasklink.TaskLinkApp
+import com.example.tasklink.data.remote.RetrofitClient
+import com.example.tasklink.data.repository.BackendProfileAccountRepository
+import com.example.tasklink.data.repository.ProfileAccountApi
+import com.example.tasklink.util.AppRole
 
 @Composable
 fun ProfileScreen(
@@ -46,8 +51,23 @@ fun ProfileScreen(
         PreferencesRepository(applicationContext)
     }
 
-    val factory = remember(repository) {
-        ProfileViewModel.factory(repository)
+    val storage = TaskLinkApp.get().storage()
+
+    val accountRepository = remember(storage) {
+        val api = RetrofitClient.build(storage)
+            .create(ProfileAccountApi::class.java)
+
+        BackendProfileAccountRepository(
+            api = api,
+            storage = storage
+        )
+    }
+
+    val factory = remember(repository, accountRepository) {
+        ProfileViewModel.factory(
+            repository = repository,
+            accountRepository = accountRepository
+        )
     }
 
     val profileViewModel: ProfileViewModel = viewModel(
@@ -92,6 +112,87 @@ fun ProfileScreen(
                             "cómo utilizar la aplicación.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+        }
+
+        ProfileSection {
+            Text(
+                text = "Mi cuenta",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            if (state.isAccountLoading) {
+                CircularProgressIndicator()
+
+                Text(
+                    text = "Consultando información...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            state.account?.let { account ->
+                Text(
+                    text = "Correo electrónico",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = account.email,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+
+                Text(
+                    text = "Rol",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = when (account.role) {
+                        AppRole.ADMIN -> "Administrador"
+                        AppRole.DOCENTE -> "Docente"
+                        AppRole.ESTUDIANTE -> "Estudiante"
+                        AppRole.TUTOR -> "Apoderado"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    text = "Correo verificado",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (account.roleChanged) {
+                    Text(
+                        text = "Tu rol ha cambiado. Cierra sesión y " +
+                                "vuelve a ingresar para actualizar tus accesos.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            state.accountMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            OutlinedButton(
+                onClick = profileViewModel::refreshAccount,
+                enabled = !state.isAccountLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Actualizar cuenta")
             }
         }
 

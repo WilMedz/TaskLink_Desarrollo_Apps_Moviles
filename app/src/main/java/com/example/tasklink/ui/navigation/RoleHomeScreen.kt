@@ -47,7 +47,9 @@ fun RoleHomeScreen(
     onTasks: () -> Unit,
     onSchedule: () -> Unit,
     onMap: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onAccounts: (() -> Unit)? = null
+
 ) {
     val canManage = role.canManageLocalAcademicData
 
@@ -110,6 +112,21 @@ fun RoleHomeScreen(
                 onClick = onProfile
             )
         )
+
+        if (role == AppRole.ADMIN) {
+            onAccounts?.let { openAccounts ->
+                add(
+                    HomeModule(
+                        number = "05",
+                        title = "Usuarios",
+                        description = "Consulta las cuentas y sus roles.",
+                        onClick = openAccounts
+                    )
+                )
+            }
+        }
+
+
     }
 
     val fontScale = LocalDensity.current.fontScale

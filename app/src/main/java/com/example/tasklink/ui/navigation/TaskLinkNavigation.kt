@@ -43,7 +43,7 @@ import com.example.tasklink.ui.profile.ProfileScreen
 import com.example.tasklink.ui.schedule.ScheduleScreen
 import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.util.AppRole
-
+import com.example.tasklink.ui.admin.AdminAccountsScreen
 private enum class AppDestination(
     val route: String,
     val label: String
@@ -171,6 +171,11 @@ fun TaskLinkNavigation(
                     },
                     onProfile = {
                         navigateTo(AppDestination.PROFILE)
+                    },
+                    onAccounts = {
+                        navController.navigate("usuarios") {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -207,6 +212,21 @@ fun TaskLinkNavigation(
                 ProfileScreen(
                     onLogout = onLogout
                 )
+            }
+
+            composable("usuarios") {
+                if (role == AppRole.ADMIN) {
+                    AdminAccountsScreen(
+                        onBack = {
+                            navController.popBackStack()
+                        }
+                    )
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta administradora."
+                    )
+                }
             }
         }
     }

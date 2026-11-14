@@ -57,4 +57,7 @@ public class UserAccount {
     public void setActive(boolean active) {
         this.active = active;
     }
+    public void setRole(AccountRole role) {
+        this.role = Objects.requireNonNull(role);
+    }
 }

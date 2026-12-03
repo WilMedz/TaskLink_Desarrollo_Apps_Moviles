@@ -42,12 +42,18 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/me",
                                 "/api/access",
-                                "/api/admin/accounts"
+                                "/api/admin/accounts",
+                                "/api/admin/courses"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/api/admin/accounts/*"
                         ).authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/courses").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/sections").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/sections").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/teacher/assignments").authenticated()
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(resourceServer ->

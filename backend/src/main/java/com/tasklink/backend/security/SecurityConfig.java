@@ -54,6 +54,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/sections").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/teacher/assignments").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/student-enrollments").authenticated()
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(resourceServer ->

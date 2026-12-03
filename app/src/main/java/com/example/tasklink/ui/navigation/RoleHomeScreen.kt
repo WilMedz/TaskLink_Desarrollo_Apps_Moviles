@@ -48,7 +48,9 @@ fun RoleHomeScreen(
     onSchedule: () -> Unit,
     onMap: () -> Unit,
     onProfile: () -> Unit,
-    onAccounts: (() -> Unit)? = null
+    onAccounts: (() -> Unit)? = null,
+    onMyCourses: (() -> Unit)? = null,
+    onAdminAssignments: (() -> Unit)? = null
 
 ) {
     val canManage = role.canManageLocalAcademicData
@@ -121,6 +123,30 @@ fun RoleHomeScreen(
                         title = "Usuarios",
                         description = "Consulta las cuentas y sus roles.",
                         onClick = openAccounts
+                    )
+                )
+            }
+        }
+
+        onAdminAssignments?.let { openAssignments ->
+            add(
+                HomeModule(
+                    number = "06",
+                    title = "Asignaciones docentes",
+                    description = "Asigna cursos y secciones a docentes.",
+                    onClick = openAssignments
+                )
+            )
+        }
+
+        if (role == AppRole.DOCENTE) {
+            onMyCourses?.let { openCourses ->
+                add(
+                    HomeModule(
+                        number = "05",
+                        title = "Mis cursos",
+                        description = "Consulta los cursos y secciones a tu cargo.",
+                        onClick = openCourses
                     )
                 )
             }

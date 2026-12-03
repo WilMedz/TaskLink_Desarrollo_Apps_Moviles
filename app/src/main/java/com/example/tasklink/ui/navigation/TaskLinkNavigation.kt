@@ -44,6 +44,8 @@ import com.example.tasklink.ui.schedule.ScheduleScreen
 import com.example.tasklink.ui.tasks.TasksScreen
 import com.example.tasklink.util.AppRole
 import com.example.tasklink.ui.admin.AdminAccountsScreen
+import com.example.tasklink.ui.teacher.TeacherAssignmentsScreen
+import com.example.tasklink.ui.admin.AdminTeachingAssignmentsScreen
 private enum class AppDestination(
     val route: String,
     val label: String
@@ -176,7 +178,18 @@ fun TaskLinkNavigation(
                         navController.navigate("usuarios") {
                             launchSingleTop = true
                         }
+                    },
+                    onMyCourses ={
+                        navController.navigate("mis-cursos"){
+                            launchSingleTop=true
+                        }
+                    },
+                    onAdminAssignments = {
+                        navController.navigate("asignaciones-docentes") {
+                            launchSingleTop = true
+                        }
                     }
+
                 )
             }
 
@@ -228,6 +241,34 @@ fun TaskLinkNavigation(
                     )
                 }
             }
+
+            composable("asignaciones-docentes") {
+                if (role == AppRole.ADMIN) {
+                    AdminTeachingAssignmentsScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta administradora."
+                    )
+                }
+            }
+
+            composable("mis-cursos") {
+                if (role == AppRole.DOCENTE) {
+                    TeacherAssignmentsScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta docente."
+                    )
+                }
+            }
+
+
         }
     }
 }

@@ -7,6 +7,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "pe.tasklink.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -19,6 +23,10 @@ android {
 
     defaultConfig {
         applicationId = "pe.tasklink.mobile"
+        manifestPlaceholders["tasklinkMapsApiKey"] = providers
+            .gradleProperty("tasklinkMapsApiKey")
+            .orElse(providers.environmentVariable("TASKLINK_MAPS_API_KEY"))
+            .getOrElse("")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

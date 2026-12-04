@@ -1,5 +1,6 @@
 package com.tasklink.backend.academic;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccountRepository;
 import java.time.LocalDate;
@@ -17,18 +18,21 @@ public class AcademicTaskService {
     private final TeachingAssignmentRepository assignments;
     private final UserAccountRepository accounts;
     private final TaskSubmissionRepository submissions;
+    private final AcademicNotifications notifications;
 
 
     public AcademicTaskService(
             AcademicTaskRepository tasks,
             TeachingAssignmentRepository assignments,
             UserAccountRepository accounts,
-            TaskSubmissionRepository submissions
+            TaskSubmissionRepository submissions,
+            AcademicNotifications notifications
     ) {
         this.tasks = tasks;
         this.assignments = assignments;
         this.accounts = accounts;
         this.submissions = submissions;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -74,9 +78,9 @@ public class AcademicTaskService {
                 ));
 
         String cleanDescription = description == null ? "" : description.strip();
-        return tasks.saveAndFlush(new AcademicTask(
-                assignment, cleanTitle, cleanDescription, dueDate
-        ));
+        var task = tasks.saveAndFlush(new AcademicTask(assignment, cleanTitle, cleanDescription, dueDate));
+        notifications.taskPublished(assignment);
+        return task;
     }
 
     @Transactional(readOnly = true)

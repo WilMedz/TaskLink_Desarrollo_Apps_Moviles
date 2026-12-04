@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 
 import 'firebase_options.dart';
 import 'src/auth_session.dart';
-import 'src/models.dart';
+import 'src/academic_api.dart';
+import 'src/role_shell.dart';
 import 'src/tasklink_api.dart';
 
 void main() {
@@ -170,31 +171,12 @@ class _SessionGateState extends State<_SessionGate> {
             : null,
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          session.profile.role == AppRole.student
-              ? 'Tareas de mi sección'
-              : session.profile.role.label,
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: _working ? null : _signOut,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: session.profile.role == AppRole.student
-          ? _StudentTasks(
-              key: ValueKey(session.profile.uid),
-              load: () => widget.api.loadStudentTasks(session.token),
-              onSessionExpired: (message) => _signOut(message: message),
-            )
-          : const _StatusPanel(
-              message:
-                  'Acceso verificado. El módulo de este rol está pendiente.',
-            ),
+    return RoleShell(
+      key: ValueKey(session.profile.uid),
+      profile: session.profile,
+      api: AcademicApi(widget.api, session.token),
+      email: FirebaseAuth.instance.currentUser?.email,
+      onLogout: _signOut,
     );
   }
 }
@@ -328,133 +310,16 @@ class _LoginPageState extends State<_LoginPage> {
   }
 }
 
-class _StudentTasks extends StatefulWidget {
-  const _StudentTasks({
-    required this.load,
-    required this.onSessionExpired,
-    super.key,
-  });
-
-  final Future<List<StudentTask>> Function() load;
-  final Future<void> Function(String) onSessionExpired;
-
-  @override
-  State<_StudentTasks> createState() => _StudentTasksState();
-}
-
-class _StudentTasksState extends State<_StudentTasks> {
-  late Future<List<StudentTask>> _tasks = widget.load();
-
-  Future<void> _refresh() async {
-    final next = widget.load();
-    setState(() => _tasks = next);
-    try {
-      await next;
-    } on Exception {
-      // FutureBuilder renders the error from the same request.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<StudentTask>>(
-    future: _tasks,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      final error = snapshot.error;
-      if (error != null) {
-        final expired = error is TaskLinkException && error.statusCode == 401;
-        return _StatusPanel(
-          message: authError(error),
-          actionLabel: expired ? 'Volver a iniciar sesión' : 'Reintentar',
-          onAction: expired
-              ? () => widget.onSessionExpired(authError(error))
-              : _refresh,
-        );
-      }
-      final tasks = snapshot.data!;
-      return RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          itemCount: tasks.isEmpty ? 1 : tasks.length,
-          itemBuilder: (context, index) => tasks.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Todavía no tienes tareas publicadas.'),
-                )
-              : _TaskCard(task: tasks[index]),
-        ),
-      );
-    },
-  );
-}
-
-class _TaskCard extends StatelessWidget {
-  const _TaskCard({required this.task});
-
-  final StudentTask task;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final state = task.stateOn(DateTime.now());
-    final day = task.dueDate.day.toString().padLeft(2, '0');
-    final month = task.dueDate.month.toString().padLeft(2, '0');
-    final date = '$day/$month/${task.dueDate.year}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(task.title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(task.courseName),
-            Text('Entrega · $date'),
-            if (task.description.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(task.description),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              state.label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: state == TaskState.overdue
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({required this.message, this.actionLabel, this.onAction});
+  const _StatusPanel({required this.message});
 
   final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(message, textAlign: TextAlign.center),
-          if (onAction != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-          ],
-        ],
-      ),
+      child: Text(message, textAlign: TextAlign.center),
     ),
   );
 }

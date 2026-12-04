@@ -1,5 +1,6 @@
 package com.tasklink.backend.academic;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccount;
 import com.tasklink.backend.audit.AuditLog;
@@ -21,19 +22,21 @@ public class TeacherTaskSubmissionsService {
     private final TaskSubmissionRepository submissions;
     private final TaskSubmissionAttachmentRepository attachments;
     private final AuditTrail audit;
+    private final AcademicNotifications notifications;
 
     public TeacherTaskSubmissionsService(
             AcademicAccess access,
             AcademicTaskRepository tasks,
             TaskSubmissionRepository submissions,
             TaskSubmissionAttachmentRepository attachments,
-            AuditTrail audit
+            AuditTrail audit, AcademicNotifications notifications
     ) {
         this.access = access;
         this.tasks = tasks;
         this.submissions = submissions;
         this.attachments = attachments;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +72,7 @@ public class TeacherTaskSubmissionsService {
             audit.record(teacher, AuditLog.Action.EDITAR, AuditLog.EntityType.TASK_SUBMISSION, submissionId, reason);
         }
         submission.grade(grade, cleanFeedback);
+        notifications.gradePublished(submission.getStudent());
         return new Grade(grade, cleanFeedback);
     }
 

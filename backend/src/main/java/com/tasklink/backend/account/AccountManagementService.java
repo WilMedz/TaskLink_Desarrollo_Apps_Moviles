@@ -1,5 +1,6 @@
 package com.tasklink.backend.account;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -11,8 +12,11 @@ public class AccountManagementService {
 
     private final UserAccountRepository repository;
 
-    public AccountManagementService(UserAccountRepository repository) {
+    private final AcademicNotifications notifications;
+
+    public AccountManagementService(UserAccountRepository repository, AcademicNotifications notifications) {
         this.repository = repository;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -20,7 +24,8 @@ public class AccountManagementService {
             Jwt jwt,
             String targetUid,
             AccountRole role,
-            boolean active
+            boolean active,
+            String displayName
     ) {
         if (
                 jwt == null
@@ -74,6 +79,12 @@ public class AccountManagementService {
                         )
                 );
 
+        if (target.getRole() != role || (target.isActive() && !active)) {
+            notifications.unregisterAll(targetUid);
+        }
+        if (displayName != null && !displayName.isBlank()) {
+            target.setDisplayName(displayName.strip());
+        }
         target.setRole(role);
         target.setActive(active);
 

@@ -32,6 +32,9 @@ public class UserAccount {
     @Column(name = "display_name", length = 120)
     private String displayName;
 
+    @Column(length = 254)
+    private String email;
+
     protected UserAccount() {
     }
 
@@ -52,6 +55,10 @@ public class UserAccount {
     public AccountRole getRole() {
         return role;
     }
+
+    public String getEmail() { return email; }
+
+    public void setEmail(String email) { this.email = email; }
 
     public boolean isActive() {
         return active;

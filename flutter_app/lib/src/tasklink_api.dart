@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -73,8 +74,78 @@ class TaskLinkApi {
     }
   }
 
-  Future<Object?> _getJson(String path, TokenProvider token) async {
-    Future<http.Response> request(bool refresh) async {
+  Future<Object?> _getJson(String path, TokenProvider token) =>
+      json('GET', path, token);
+
+  Future<Object?> json(
+    String method,
+    String path,
+    TokenProvider token, {
+    Map<String, Object?>? body,
+    Map<String, String>? query,
+  }) async {
+    final response = await _request(path, token, (uri) {
+      final request = http.Request(method, uri);
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json; charset=utf-8';
+        request.body = jsonEncode(body);
+      }
+      return request;
+    }, query: query);
+    return _decode(response);
+  }
+
+  Future<Object?> upload(
+    String path,
+    TokenProvider token,
+    UploadFile file, {
+    required String part,
+    Map<String, String> fields = const {},
+  }) async {
+    final response = await _request(
+      path,
+      token,
+      (uri) => http.MultipartRequest('POST', uri)
+        ..fields.addAll(fields)
+        ..files.add(
+          http.MultipartFile.fromBytes(part, file.bytes, filename: file.name),
+        ),
+      timeout: const Duration(seconds: 90),
+    );
+    return _decode(response);
+  }
+
+  Future<Uint8List> download(String path, TokenProvider token) async {
+    final response = await _request(
+      path,
+      token,
+      (uri) => http.Request('GET', uri),
+      accept: '*/*',
+      timeout: const Duration(seconds: 60),
+    );
+    return response.bodyBytes;
+  }
+
+  Future<http.Response> _request(
+    String path,
+    TokenProvider token,
+    http.BaseRequest Function(Uri) create, {
+    Map<String, String>? query,
+    String accept = 'application/json',
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final relative = Uri.parse(path);
+    if (relative.hasAuthority ||
+        relative.hasScheme ||
+        path.startsWith('/') ||
+        relative.pathSegments.any((segment) => segment == '..')) {
+      throw const TaskLinkException('Ruta de TaskLink inválida.');
+    }
+    final resolved = _baseUrl.resolveUri(relative);
+    final uri = query == null
+        ? resolved
+        : resolved.replace(queryParameters: query);
+    Future<http.Response> send(bool refresh) async {
       final value = await token(refresh);
       if (value == null || value.isEmpty) {
         throw const TaskLinkException(
@@ -82,52 +153,58 @@ class TaskLinkApi {
           statusCode: 401,
         );
       }
-      final uri = _baseUrl.resolve(path);
-      final request = http.Request('GET', uri)
+      final request = create(uri)
         ..followRedirects = false
-        ..headers.addAll({
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $value',
-        });
+        ..headers['Accept'] = accept
+        ..headers['Authorization'] = 'Bearer $value';
       return http.Response.fromStream(await _client.send(request));
     }
 
     try {
       final response = await (() async {
-        final first = await request(false);
-        return first.statusCode == 401 ? await request(true) : first;
-      })().timeout(const Duration(seconds: 15));
-      switch (response.statusCode) {
-        case 200:
-          return jsonDecode(utf8.decode(response.bodyBytes));
-        case 401:
-          throw const TaskLinkException(
-            'Vuelve a iniciar sesión.',
-            statusCode: 401,
-          );
-        case 403:
-          throw const TaskLinkException(
-            'Tu cuenta no tiene permiso para realizar esta consulta.',
-            statusCode: 403,
-          );
-        default:
-          throw TaskLinkException(
-            'El servidor no pudo completar la consulta.',
-            statusCode: response.statusCode,
-          );
+        final first = await send(false);
+        return first.statusCode == 401 ? await send(true) : first;
+      })().timeout(timeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response;
       }
-    } on FormatException {
-      throw _invalidResponse;
+      final message = switch (response.statusCode) {
+        401 => 'Vuelve a iniciar sesión.',
+        403 => 'Tu cuenta no tiene permiso para realizar esta operación.',
+        404 => 'El registro solicitado ya no está disponible.',
+        409 =>
+          'Ya existe un registro o su estado cambió. Actualiza la pantalla.',
+        413 => 'El archivo supera el tamaño permitido.',
+        503 => 'El servicio todavía no está configurado o está temporalmente indisponible.',
+        _ => 'El servidor no pudo completar la operación.',
+      };
+      throw TaskLinkException(message, statusCode: response.statusCode);
     } on http.ClientException {
       throw const TaskLinkException('No se pudo conectar con el servidor.');
     } on TimeoutException {
       throw const TaskLinkException(
-        'La consulta tardó demasiado. Inténtalo de nuevo.',
+        'La operación tardó demasiado. Actualiza la pantalla antes de reintentar.',
       );
+    }
+  }
+
+  Object? _decode(http.Response response) {
+    if (response.bodyBytes.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw _invalidResponse;
     }
   }
 
   static const _invalidResponse = TaskLinkException(
     'El servidor devolvió datos con un formato inesperado.',
   );
+}
+
+class UploadFile {
+  const UploadFile(this.name, this.bytes);
+
+  final String name;
+  final Uint8List bytes;
 }

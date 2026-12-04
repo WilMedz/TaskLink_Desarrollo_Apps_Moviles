@@ -1,5 +1,6 @@
 package com.tasklink.backend.attendance;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import com.tasklink.backend.academic.files.StoredAcademicFile;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.api.ApiPage;
@@ -23,15 +24,17 @@ public class AttendanceService {
     private final AbsenceJustificationRepository justifications;
     private final AcademicAccess access;
     private final AuditTrail audit;
+    private final AcademicNotifications notifications;
 
     public AttendanceService(
             AttendanceRecordRepository records, AbsenceJustificationRepository justifications,
-            AcademicAccess access, AuditTrail audit
+            AcademicAccess access, AuditTrail audit, AcademicNotifications notifications
     ) {
         this.records = records;
         this.justifications = justifications;
         this.access = access;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -103,7 +106,9 @@ public class AttendanceService {
         if (justifications.findByAttendance_Id(attendanceId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya hay evidencia registrada para esta falta.");
         }
-        return justification(justifications.save(new AbsenceJustification(attendance, link, evidence)));
+        var saved = justifications.save(new AbsenceJustification(attendance, link, evidence));
+        notifications.evidenceUploaded(attendance.getAssignment().getTeacher());
+        return justification(saved);
     }
 
     @Transactional(readOnly = true)

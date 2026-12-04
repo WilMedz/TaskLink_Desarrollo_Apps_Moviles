@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccount;
 import com.tasklink.backend.account.UserAccountRepository;
+import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -20,6 +22,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -55,6 +58,8 @@ class AcademicContractsAccessTest {
     @Autowired private StudentEnrollmentRepository enrollments;
     @Autowired private AcademicTaskRepository tasks;
     @Autowired private TaskSubmissionRepository submissions;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
 
     private TeachingAssignment assignment;
     private UserAccount student;
@@ -285,6 +290,70 @@ class AcademicContractsAccessTest {
                 .andExpect(jsonPath("$.items[0].grade").value(18));
         mvc.perform(get("/api/student/grades").with(account(OUTSIDE_STUDENT))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
+    void academicEventsNotifyOnlyTheIntendedAccount() throws Exception {
+        student.setDisplayName("María Prueba");
+        accounts.saveAndFlush(student);
+        long guardianLink = link(GUARDIAN);
+        incident();
+        mvc.perform(json(post(classRoute + "/guardian-notices").with(account(TEACHER)), """
+                {"studentUid":"%s","message":"Revisar el cuaderno"}
+                """.formatted(STUDENT))).andExpect(status().isCreated());
+        long absence = attendance("FALTA", DATE);
+        mvc.perform(multipart("/api/tutor/attendance/{id}/justification", absence).file(pdf())
+                .with(account(GUARDIAN))).andExpect(status().isCreated());
+
+        long taskId = id(mvc.perform(json(post("/api/teacher/tasks").with(account(TEACHER)), """
+                {"assignmentId":%d,"title":"Actividad de prueba","description":"","dueDate":"%s"}
+                """.formatted(assignment.getId(), LocalDate.now().plusDays(2))))
+                .andExpect(status().isCreated()).andReturn(), "$.id");
+        var submission = submissions.saveAndFlush(new TaskSubmission(
+                tasks.findById(taskId).orElseThrow(), student, "", java.time.Instant.now(), TaskSubmission.Status.ENTREGADA));
+        mvc.perform(json(put("/api/teacher/tasks/{taskId}/submissions/{id}/grade", taskId, submission.getId())
+                .with(account(TEACHER)), "{\"grade\":18}")).andExpect(status().isOk());
+
+        String inbox = "/api/notices";
+        mvc.perform(get(inbox).with(account(GUARDIAN))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].kind").value("GUARDIAN_NOTICE"))
+                .andExpect(jsonPath("$[0].message").value(containsString("María Prueba")))
+                .andExpect(jsonPath("$[1].kind").value("INCIDENT"))
+                .andExpect(jsonPath("$[1].message").value(containsString("María Prueba")));
+        mvc.perform(get(inbox).with(account(TEACHER))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].kind").value("JUSTIFICATION_SUBMITTED"));
+        mvc.perform(get(inbox).with(account(STUDENT))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].kind").value("TASK_GRADED"))
+                .andExpect(jsonPath("$[1].kind").value("TASK_PUBLISHED"));
+        for (String other : java.util.List.of(OUTSIDE_GUARDIAN, OUTSIDE_TEACHER, OUTSIDE_STUDENT)) {
+            mvc.perform(get(inbox).with(account(other))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+        }
+        mvc.perform(get(inbox)).andExpect(status().isUnauthorized());
+        mvc.perform(delete(LINKS + "/{id}", guardianLink).with(account(ADMIN))).andExpect(status().isNoContent());
+        entityManager.flush();
+        mvc.perform(get(inbox).with(account(GUARDIAN))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void pushDeviceFollowsTheSignedInAccountAndOnlyItsOwnerCanUnregister() throws Exception {
+        String route = "/api/devices";
+        String token = "tasklink-integration-test-device";
+        String body = "{\"fcmToken\":\"" + token + "\"}";
+        String ownerQuery = "select uid from tasklink_push_device where token_value = ?";
+        mvc.perform(json(put(route), body)).andExpect(status().isUnauthorized());
+        mvc.perform(json(put(route).with(account(STUDENT)), body)).andExpect(status().isNoContent());
+        mvc.perform(json(delete(route).with(account(OUTSIDE_STUDENT)), body)).andExpect(status().isNoContent());
+        assertEquals(STUDENT, jdbc.queryForObject(ownerQuery, String.class, token));
+        mvc.perform(json(put(route).with(account(GUARDIAN)), body)).andExpect(status().isNoContent());
+        mvc.perform(json(delete(route).with(account(STUDENT)), body)).andExpect(status().isNoContent());
+        assertEquals(GUARDIAN, jdbc.queryForObject(ownerQuery, String.class, token));
+        mvc.perform(json(delete(route).with(account(GUARDIAN)), body)).andExpect(status().isNoContent());
+        assertEquals(0, jdbc.queryForList(ownerQuery, String.class, token).size());
     }
 
     private long link(String guardian) throws Exception {

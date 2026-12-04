@@ -1,5 +1,6 @@
 package com.tasklink.backend.attendance;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.api.ApiPage;
 import com.tasklink.backend.audit.AuditLog;
@@ -20,18 +21,23 @@ public class IncidentService {
     private final IncidentRecordRepository incidents;
     private final AcademicAccess access;
     private final AuditTrail audit;
+    private final AcademicNotifications notifications;
 
-    public IncidentService(IncidentRecordRepository incidents, AcademicAccess access, AuditTrail audit) {
+    public IncidentService(IncidentRecordRepository incidents, AcademicAccess access, AuditTrail audit,
+                           AcademicNotifications notifications) {
         this.incidents = incidents;
         this.access = access;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     @Transactional
     public Entry register(Jwt jwt, long assignmentId, String studentUid, LocalDate date, String description) {
         var assignment = access.ownedAssignment(jwt, assignmentId);
         var student = access.enrolledStudent(assignment, studentUid);
-        return entry(incidents.save(new IncidentRecord(assignment, student, date, description)));
+        var incident = incidents.save(new IncidentRecord(assignment, student, date, description));
+        notifications.incident(student);
+        return entry(incident);
     }
 
     @Transactional(readOnly = true)

@@ -31,13 +31,19 @@ public class AcademicAccess {
         this.links = links;
     }
 
-    public UserAccount requireRole(Jwt jwt, AccountRole role) {
+    public UserAccount requireAccount(Jwt jwt) {
         if (!Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
             throw forbidden();
         }
         return accounts.findById(jwt.getSubject())
-                .filter(account -> account.isActive() && account.getRole() == role)
+                .filter(UserAccount::isActive)
                 .orElseThrow(AcademicAccess::forbidden);
+    }
+
+    public UserAccount requireRole(Jwt jwt, AccountRole role) {
+        UserAccount account = requireAccount(jwt);
+        if (account.getRole() != role) throw forbidden();
+        return account;
     }
 
     public TeachingAssignment ownedAssignment(Jwt jwt, long assignmentId) {

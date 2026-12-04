@@ -4,6 +4,11 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,13 +33,15 @@ public class AdminAccountsController {
 
     private final UserAccountRepository repository;
     private final AccountManagementService managementService;
+    private final AccountProvisioningService provisioning;
 
     public AdminAccountsController(
             UserAccountRepository repository,
-            AccountManagementService managementService
+            AccountManagementService managementService, AccountProvisioningService provisioning
     ) {
         this.repository = repository;
         this.managementService = managementService;
+        this.provisioning = provisioning;
     }
 
     @GetMapping
@@ -72,6 +79,12 @@ public class AdminAccountsController {
         );
     }
 
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public AccountResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateAccountRequest request) {
+        return toResponse(provisioning.create(jwt, request.email(), request.password(), request.displayName(), request.rol()));
+    }
+
     @PutMapping("/{uid}")
     public AccountResponse update(
             @AuthenticationPrincipal Jwt jwt,
@@ -82,7 +95,8 @@ public class AdminAccountsController {
                 jwt,
                 uid,
                 request.rol(),
-                request.active()
+                request.active(),
+                request.displayName()
         );
 
         return toResponse(account);
@@ -93,13 +107,22 @@ public class AdminAccountsController {
                 account.getUid(),
                 account.getRole().name(),
                 account.isActive(),
-                account.getDisplayName()
+                account.getDisplayName(),
+                account.getEmail()
         );
     }
 
+    public record CreateAccountRequest(
+            @NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Size(min = 8, max = 128) String password,
+            @NotBlank @Size(max = 120) String displayName,
+            @NotNull AccountRole rol
+    ) {}
+
     public record UpdateAccountRequest(
             @NotNull AccountRole rol,
-            @NotNull Boolean active
+            @NotNull Boolean active,
+            @Size(max = 120) String displayName
     ) {
     }
 
@@ -107,7 +130,8 @@ public class AdminAccountsController {
             String uid,
             String rol,
             boolean active,
-            String displayName
+            String displayName,
+            String email
     ) {
     }
 

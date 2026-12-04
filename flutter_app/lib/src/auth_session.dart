@@ -40,14 +40,17 @@ class AuthSession {
       throw const TaskLinkException('Firebase no pudo iniciar la sesión.');
     }
     try {
-      return await _verify(user);
+      return await _verify(user, offerVerification: true);
     } on Exception {
       await signOut();
       rethrow;
     }
   }
 
-  Future<TaskLinkSession> _verify(User user) async {
+  Future<TaskLinkSession> _verify(
+    User user, {
+    bool offerVerification = false,
+  }) async {
     await user.reload();
     final current = _firebase.currentUser;
     if (current == null || current.uid != user.uid) {
@@ -57,6 +60,13 @@ class AuthSession {
       );
     }
     if (!current.emailVerified) {
+      if (offerVerification) {
+        await current.sendEmailVerification();
+        throw const TaskLinkException(
+          'Te enviamos un correo de verificación. Ábrelo y vuelve a iniciar sesión.',
+          statusCode: 403,
+        );
+      }
       throw const TaskLinkException(
         'Verifica tu correo y vuelve a iniciar sesión.',
         statusCode: 403,

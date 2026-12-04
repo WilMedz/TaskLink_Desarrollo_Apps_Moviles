@@ -1,5 +1,6 @@
 package com.tasklink.backend.family;
 
+import com.tasklink.backend.push.AcademicNotifications;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccountRepository;
 import com.tasklink.backend.api.ApiPage;
@@ -19,15 +20,17 @@ public class GuardianService {
     private final GuardianNoticeRepository notices;
     private final UserAccountRepository accounts;
     private final AcademicAccess access;
+    private final AcademicNotifications notifications;
 
     public GuardianService(
             GuardianStudentLinkRepository links, GuardianNoticeRepository notices,
-            UserAccountRepository accounts, AcademicAccess access
+            UserAccountRepository accounts, AcademicAccess access, AcademicNotifications notifications
     ) {
         this.links = links;
         this.notices = notices;
         this.accounts = accounts;
         this.access = access;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -80,6 +83,7 @@ public class GuardianService {
         }
         var delivery = notices.saveAll(recipients.stream()
                 .map(link -> new GuardianNotice(assignment, link, message)).toList());
+        delivery.forEach(notice -> notifications.guardianNotice(notice.getStudent(), notice.getGuardian()));
         return new NoticeDelivery(delivery.stream().map(GuardianNotice::getId).toList());
     }
 

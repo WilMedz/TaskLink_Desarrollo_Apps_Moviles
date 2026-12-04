@@ -8,6 +8,13 @@ enum AppRole {
 
   final String label;
 
+  String get apiName => switch (this) {
+    AppRole.student => 'ESTUDIANTE',
+    AppRole.teacher => 'DOCENTE',
+    AppRole.tutor => 'TUTOR',
+    AppRole.admin => 'ADMIN',
+  };
+
   factory AppRole.fromApi(Object? value) => switch (value) {
     'ESTUDIANTE' => AppRole.student,
     'DOCENTE' => AppRole.teacher,

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -142,6 +143,44 @@ void main() {
       ),
     );
     expect(attempts, 2);
+  });
+
+  test('reenvía el adjunto completo al renovar un token vencido', () async {
+    final headers = <String?>[];
+    final api = apiWith(
+      MockClient((request) async {
+        headers.add(request.headers['Authorization']);
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/student/tasks/7/submissions');
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data'),
+        );
+        expect(
+          request.body,
+          contains('name="attachment"; filename="evidencia.pdf"'),
+        );
+        expect(request.body, contains('name="comment"'));
+        expect(request.body, contains('Entrega de prueba'));
+        expect(request.body, contains('%PDF-1.7 ejemplo'));
+        return headers.length == 1
+            ? jsonResponse({}, 401)
+            : jsonResponse({'status': 'ENTREGADA'}, 201);
+      }),
+    );
+
+    final response = await api.upload(
+      'student/tasks/7/submissions',
+      (refresh) async => refresh ? 'nuevo' : 'vencido',
+      UploadFile(
+        'evidencia.pdf',
+        Uint8List.fromList(utf8.encode('%PDF-1.7 ejemplo')),
+      ),
+      part: 'attachment',
+      fields: {'comment': 'Entrega de prueba'},
+    );
+    expect(response, {'status': 'ENTREGADA'});
+    expect(headers, ['Bearer vencido', 'Bearer nuevo']);
   });
 
   test('403 se informa sin renovar el token', () async {

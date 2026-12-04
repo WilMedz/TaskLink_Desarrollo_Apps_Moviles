@@ -77,6 +77,8 @@ public class TaskSubmission {
         return status;
     }
 
+    UserAccount getStudent() { return student; }
+
     public Long getTaskId() {
         return task.getId();
     }

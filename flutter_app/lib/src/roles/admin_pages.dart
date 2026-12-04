@@ -253,12 +253,17 @@ class _Assignments extends StatelessWidget {
   final AcademicApi api;
   @override
   Widget build(BuildContext context) => DataPanel(
-    () => (
-      api.list('admin/teaching-assignments'),
-      api.accounts(AppRole.teacher),
-      api.list('admin/courses'),
-      api.list('admin/sections'),
-    ).wait,
+    () async {
+      final assignments = await api.list('admin/teaching-assignments');
+
+      final teachers = await api.accounts(AppRole.teacher);
+
+      final courses = await api.list('admin/courses');
+
+      final sections = await api.list('admin/sections');
+
+      return (assignments, teachers, courses, sections);
+    },
     (context, data, reload) => PageBody([
       FilledButton.icon(
         onPressed: data.$2.isEmpty || data.$3.isEmpty || data.$4.isEmpty

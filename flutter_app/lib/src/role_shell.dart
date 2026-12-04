@@ -117,12 +117,16 @@ class _RoleShellState extends State<RoleShell> {
     return [
       ...switch (widget.profile.role) {
         AppRole.student => <_Tab>[
-          ('Inicio', Icons.home_outlined, () => StudentHome(api)),
+          (
+            'Inicio',
+            Icons.home_outlined,
+            () => StudentHome(api, widget.profile),
+          ),
           ('Tareas', Icons.assignment_outlined, () => StudentTasks(api)),
           (
             'Cursos y Material',
             Icons.folder_outlined,
-            () => StudentMaterial(api),
+            () => StudentMaterial(api, widget.profile),
           ),
         ],
         AppRole.teacher => <_Tab>[

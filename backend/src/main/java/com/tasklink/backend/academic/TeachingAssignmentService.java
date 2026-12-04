@@ -66,6 +66,13 @@ public class TeachingAssignmentService {
         return assignments.saveAndFlush(
                 new TeachingAssignment(teacher, course, section)
         );
+
+    }
+
+
+    @Transactional(readOnly = true)
+    public List<TeachingAssignment> listForAdmin() {
+        return assignments.findAllForAdmin();
     }
 
     @Transactional(readOnly = true)

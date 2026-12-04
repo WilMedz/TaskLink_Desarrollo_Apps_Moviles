@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'models.dart';
 import 'tasklink_api.dart';
+import 'local/local_database.dart';
 
 class TaskLinkSession {
   const TaskLinkSession({required this.profile, required this.token});
@@ -86,7 +87,15 @@ class AuthSession {
     return TaskLinkSession(profile: profile, token: token);
   }
 
-  Future<void> signOut() => _firebase.signOut();
+  Future<void> signOut() async {
+    final uid = _firebase.currentUser?.uid;
+
+    await _firebase.signOut();
+
+    if (uid != null) {
+      await LocalDatabase.instance.clearUser(uid);
+    }
+  }
 }
 
 String authError(Object error) => switch (error) {

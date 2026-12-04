@@ -7,6 +7,8 @@ import 'academic_api.dart';
 import 'auth_session.dart';
 import 'tasklink_api.dart';
 
+import 'package:flutter/foundation.dart';
+
 class DataPanel<T> extends StatefulWidget {
   const DataPanel(this.load, this.builder, {super.key});
   final Future<T> Function() load;
@@ -34,13 +36,21 @@ class _DataPanelState<T> extends State<DataPanel<T>> {
       }
       final error = snapshot.error;
       if (error != null) {
+        if (kDebugMode) {
+          debugPrint('TASKLINK ERROR: $error');
+          debugPrint('STACK TRACE: ${snapshot.stackTrace}');
+        }
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(authError(error)),
+                Text(
+                  kDebugMode
+                      ? '${error.runtimeType}: ${authError(error)}'
+                      : authError(error),
+                ),
                 TextButton(onPressed: _reload, child: const Text('Reintentar')),
               ],
             ),

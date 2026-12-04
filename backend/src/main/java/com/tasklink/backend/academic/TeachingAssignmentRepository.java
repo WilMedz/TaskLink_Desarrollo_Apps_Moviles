@@ -64,4 +64,25 @@ public interface TeachingAssignmentRepository
             Course course,
             SchoolSection section
     );
+
+    @Query("""
+    select assignment
+    from TeachingAssignment assignment
+    join fetch assignment.course course
+    join fetch assignment.section section
+    where exists (
+        select enrollment.id
+        from StudentEnrollment enrollment
+        where enrollment.section = assignment.section
+        and enrollment.student.uid = :studentUid
+    )
+    order by section.schoolYear desc,
+             section.gradeKey,
+             section.nameKey,
+             course.nameKey,
+             assignment.id
+    """)
+    List<TeachingAssignment> findForStudent(
+            @Param("studentUid") String studentUid
+    );
 }

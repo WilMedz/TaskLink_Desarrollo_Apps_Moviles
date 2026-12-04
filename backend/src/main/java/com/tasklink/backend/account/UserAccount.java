@@ -29,6 +29,9 @@ public class UserAccount {
     @Column(nullable = false)
     private boolean active;
 
+    @Column(name = "display_name", length = 120)
+    private String displayName;
+
     protected UserAccount() {
     }
 
@@ -52,6 +55,14 @@ public class UserAccount {
 
     public boolean isActive() {
         return active;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
     }
 
     public void setActive(boolean active) {

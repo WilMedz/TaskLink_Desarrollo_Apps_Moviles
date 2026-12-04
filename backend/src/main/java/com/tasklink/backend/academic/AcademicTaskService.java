@@ -40,14 +40,14 @@ public class AcademicTaskService {
             LocalDate dueDate
     ) {
         if (!Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
-            throw teacherAccessDenied();
+            throw teacherAccessDenied("La publicación");
         }
 
         String teacherUid = jwt.getSubject();
         accounts.findByUidForUpdate(teacherUid)
                 .filter(account -> account.isActive()
                         && account.getRole() == AccountRole.DOCENTE)
-                .orElseThrow(AcademicTaskService::teacherAccessDenied);
+                .orElseThrow(() -> teacherAccessDenied("La publicación"));
 
         if (assignmentId == null || assignmentId <= 0) {
             throw new ResponseStatusException(
@@ -77,6 +77,28 @@ public class AcademicTaskService {
         return tasks.saveAndFlush(new AcademicTask(
                 assignment, cleanTitle, cleanDescription, dueDate
         ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AcademicTask> listForTeacher(Jwt jwt, Long assignmentId) {
+        String teacherUid = jwt.getSubject();
+        boolean verified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
+        boolean activeTeacher = accounts.findById(teacherUid)
+                .map(account -> account.isActive() && account.getRole() == AccountRole.DOCENTE)
+                .orElse(false);
+        if (!verified || !activeTeacher) {
+            throw teacherAccessDenied("La consulta");
+        }
+
+        if (assignments.findByIdAndTeacher_Uid(assignmentId, teacherUid).isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "La asignación no está disponible."
+            );
+        }
+
+        return tasks.findByAssignment_IdAndStatusOrderByDueDateDescIdDesc(
+                assignmentId, AcademicTask.Status.PUBLICADA
+        );
     }
 
     @Transactional(readOnly = true)
@@ -117,10 +139,10 @@ public class AcademicTaskService {
                 .toList();
     }
 
-    private static ResponseStatusException teacherAccessDenied() {
+    private static ResponseStatusException teacherAccessDenied(String action) {
         return new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "La publicación requiere una cuenta de docente activa y verificada."
+                action + " requiere una cuenta de docente activa y verificada."
         );
     }
 

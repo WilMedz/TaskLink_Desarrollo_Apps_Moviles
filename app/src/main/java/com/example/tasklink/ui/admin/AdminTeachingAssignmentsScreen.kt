@@ -41,7 +41,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
-fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
+fun AdminTeachingAssignmentsScreen(
+    onBack: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenEnrollments: (Long) -> Unit
+) {
     val storage = TaskLinkApp.get().storage()
     val factory = remember(storage) {
         val retrofit = RetrofitClient.build(storage)
@@ -96,7 +100,7 @@ fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
 
         PageHeader(
             title = "Asignaciones docentes",
-            subtitle = "Asigna un curso y una sección a un docente activo."
+            subtitle = "Elige o crea un curso y una sección, y asígnalos a un docente activo."
         )
 
         state.catalogMessage?.let { message ->
@@ -124,10 +128,24 @@ fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
                     label = "Docente",
                     options = state.teachers,
                     selected = state.teachers.firstOrNull { it.uid == state.teacherUid },
-                    optionLabel = { it.uid },
+                    optionLabel = { it.label },
                     emptyMessage = "No hay docentes activos.",
                     enabled = state.canSelect,
                     onSelect = { model.selectTeacher(it.uid) }
+                )
+                if (state.teachers.isEmpty()) {
+                    TextButton(onClick = onOpenAccounts) {
+                        Text("Revisar usuarios")
+                    }
+                }
+                AssignmentPicker(
+                    label = "Curso",
+                    options = state.courses,
+                    selected = state.courses.firstOrNull { it.id == state.courseId },
+                    optionLabel = { it.name },
+                    emptyMessage = "No hay cursos registrados.",
+                    enabled = state.canSelect,
+                    onSelect = { model.selectCourse(it.id) }
                 )
                 TextButton(
                     enabled = state.canSelect,
@@ -138,16 +156,6 @@ fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
                 ) {
                     Text("Crear curso")
                 }
-
-                AssignmentPicker(
-                    label = "Curso",
-                    options = state.courses,
-                    selected = state.courses.firstOrNull { it.id == state.courseId },
-                    optionLabel = { it.name },
-                    emptyMessage = "No hay cursos registrados.",
-                    enabled = state.canSelect,
-                    onSelect = { model.selectCourse(it.id) }
-                )
 
                 AssignmentPicker(
                     label = "Grado y sección",
@@ -181,11 +189,18 @@ fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
                     Text(message, color = MaterialTheme.colorScheme.error)
                 }
 
-                if (state.savedAssignmentId != null) {
+                val savedSectionId = state.savedSectionId
+                if (state.savedAssignmentId != null && savedSectionId != null) {
                     Text(
-                        text = "Asignación guardada.",
+                        text = "Asignación guardada. El docente ya puede abrir el curso en Mis cursos.",
                         color = MaterialTheme.colorScheme.primary
                     )
+                    OutlinedButton(
+                        onClick = { onOpenEnrollments(savedSectionId) },
+                        enabled = state.canSelect
+                    ) {
+                        Text("Matricular en esta sección")
+                    }
                 }
             }
         }

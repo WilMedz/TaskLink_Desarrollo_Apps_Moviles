@@ -7,6 +7,16 @@ import org.springframework.data.repository.query.Param;
 
 public interface AcademicTaskRepository extends JpaRepository<AcademicTask, Long> {
 
+    boolean existsByAssignmentAndTitle(TeachingAssignment assignment, String title);
+
+    boolean existsByIdAndStatusAndAssignment_Teacher_Uid(
+            Long taskId, AcademicTask.Status status, String teacherUid
+    );
+
+    List<AcademicTask> findByAssignment_IdAndStatusOrderByDueDateDescIdDesc(
+            Long assignmentId, AcademicTask.Status status
+    );
+
     @Query("""
             select task
             from AcademicTask task

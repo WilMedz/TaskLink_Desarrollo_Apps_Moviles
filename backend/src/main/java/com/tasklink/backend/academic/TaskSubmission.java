@@ -42,6 +42,11 @@ public class TaskSubmission {
     @Column(nullable = false, length = 20)
     private Status status;
 
+    private Integer grade;
+
+    @Column(length = 1000)
+    private String feedback;
+
     protected TaskSubmission() {
     }
 
@@ -74,5 +79,18 @@ public class TaskSubmission {
 
     public Long getTaskId() {
         return task.getId();
+    }
+
+    public Integer getGrade() {
+        return grade;
+    }
+
+    public String getFeedback() {
+        return feedback;
+    }
+
+    void grade(int grade, String feedback) {
+        this.grade = grade;
+        this.feedback = feedback;
     }
 }

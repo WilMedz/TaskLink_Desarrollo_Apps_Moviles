@@ -2,32 +2,45 @@ package com.example.tasklink.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tasklink.data.repository.PublishTeacherTaskRequest
+import com.example.tasklink.data.repository.PublishedTeacherTask
 import com.example.tasklink.data.repository.TeacherAssignment
 import com.example.tasklink.data.repository.TeacherAssignmentsRepository
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
-import com.example.tasklink.data.repository.PublishTeacherTaskRequest
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.flow.update
+
+data class TeacherCourseUiState(
+    val assignmentId: Long,
+    val tasks: List<PublishedTeacherTask> = emptyList(),
+    val isLoading: Boolean = true,
+    val error: String? = null
+)
+
 data class TeacherAssignmentsUiState(
     val assignments: List<TeacherAssignment> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
     val isPublishing: Boolean = false,
     val publishError: String? = null,
-    val publishedTaskId: Long? = null
+    val publishedTaskId: Long? = null,
+    val course: TeacherCourseUiState? = null
 )
+
 class TeacherAssignmentsViewModel(
     private val repository: TeacherAssignmentsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TeacherAssignmentsUiState())
     val uiState = _uiState.asStateFlow()
+    private var courseLoad: Job? = null
 
     init {
         load()
@@ -37,10 +50,47 @@ class TeacherAssignmentsViewModel(
         _uiState.update { it.copy(publishError = null, publishedTaskId = null) }
     }
 
+    fun loadPublishedTasks(assignmentId: Long) {
+        val current = _uiState.value
+        if (current.isPublishing || current.assignments.none { it.assignmentId == assignmentId }) return
+        val course = current.course
+        if (course != null && course.assignmentId == assignmentId && course.isLoading) return
+
+        courseLoad?.cancel()
+        _uiState.update {
+            it.copy(
+                course = TeacherCourseUiState(assignmentId),
+                publishError = null,
+                publishedTaskId = null
+            )
+        }
+        courseLoad = viewModelScope.launch {
+            try {
+                val tasks = repository.listPublishedTasks(assignmentId)
+                _uiState.update {
+                    it.copy(course = TeacherCourseUiState(assignmentId, tasks, isLoading = false))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val message = when ((error as? HttpException)?.code()) {
+                    401 -> "Tu sesión venció. Vuelve a iniciar sesión."
+                    403, 404 -> "Este curso ya no está disponible para tu cuenta."
+                    else -> "No se pudieron cargar las tareas publicadas. Revisa tu conexión."
+                }
+                _uiState.update {
+                    it.copy(course = TeacherCourseUiState(assignmentId, isLoading = false, error = message))
+                }
+            }
+        }
+    }
+
     fun publishTask(assignmentId: Long, title: String, description: String, dueDate: String) {
         val state = _uiState.value
         if (state.isPublishing || state.publishedTaskId != null) return
         if (state.assignments.none { it.assignmentId == assignmentId }) return
+        val course = state.course ?: return
+        if (course.assignmentId != assignmentId || course.isLoading) return
 
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty() || cleanTitle.length > 120) {
@@ -64,7 +114,7 @@ class TeacherAssignmentsViewModel(
 
         viewModelScope.launch {
             try {
-                val id = repository.publish(
+                val task = repository.publish(
                     PublishTeacherTaskRequest(
                         assignmentId = assignmentId,
                         title = cleanTitle,
@@ -72,7 +122,21 @@ class TeacherAssignmentsViewModel(
                         dueDate = date.toString()
                     )
                 )
-                _uiState.update { it.copy(isPublishing = false, publishedTaskId = id) }
+                _uiState.update { current ->
+                    val updatedCourse = current.course?.let { currentCourse ->
+                        val tasks = (currentCourse.tasks.filterNot { it.id == task.id } + task)
+                            .sortedWith(
+                                compareByDescending<PublishedTeacherTask> { it.dueDate }
+                                    .thenByDescending { it.id }
+                            )
+                        currentCourse.copy(tasks = tasks)
+                    }
+                    current.copy(
+                        course = updatedCourse,
+                        isPublishing = false,
+                        publishedTaskId = task.id
+                    )
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -89,8 +153,9 @@ class TeacherAssignmentsViewModel(
     }
 
     fun load() {
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.isLoading || _uiState.value.isPublishing) return
 
+        courseLoad?.cancel()
         _uiState.value = TeacherAssignmentsUiState(isLoading = true)
 
         viewModelScope.launch {

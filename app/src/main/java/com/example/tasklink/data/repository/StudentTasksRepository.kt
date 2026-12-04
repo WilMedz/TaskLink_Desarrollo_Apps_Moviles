@@ -39,7 +39,9 @@ data class StudentSubmissionDetail(
     val comment: String,
     val submittedAt: String,
     val status: String,
-    val attachmentName: String?
+    val attachmentName: String?,
+    val grade: Int? = null,
+    val feedback: String? = null
 )
 
 class StudentTaskAttachmentException(message: String) : Exception(message)

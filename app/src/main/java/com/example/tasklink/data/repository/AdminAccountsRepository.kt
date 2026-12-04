@@ -8,8 +8,12 @@ import retrofit2.http.Query
 data class AdminAccount(
     val uid: String,
     val role: AppRole,
-    val active: Boolean
-)
+    val active: Boolean,
+    val displayName: String? = null
+) {
+    val label: String
+        get() = displayName?.takeIf { it.isNotBlank() } ?: uid
+}
 
 data class AdminAccountsPage(
     val accounts: List<AdminAccount>,
@@ -21,7 +25,8 @@ data class AdminAccountsPage(
 data class AdminAccountResponse(
     val uid: String? = null,
     val rol: String? = null,
-    val active: Boolean? = null
+    val active: Boolean? = null,
+    val displayName: String? = null
 )
 
 data class AdminAccountsPageResponse(
@@ -102,7 +107,8 @@ class RetrofitAdminAccountsRepository(
             AdminAccount(
                 uid = uid,
                 role = role,
-                active = active
+                active = active,
+                displayName = account.displayName
             )
         }
 

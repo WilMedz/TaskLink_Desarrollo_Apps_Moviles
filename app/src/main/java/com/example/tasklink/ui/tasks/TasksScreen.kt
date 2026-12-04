@@ -139,8 +139,8 @@ fun TasksScreen() {
     ) {
         item {
             PageHeader(
-                title = "Tareas",
-                subtitle = "Organiza tus actividades académicas."
+                title = "Actividades locales",
+                subtitle = "Organiza las actividades que llevas en este dispositivo."
             )
         }
 

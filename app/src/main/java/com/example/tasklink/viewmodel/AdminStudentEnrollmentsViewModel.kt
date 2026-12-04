@@ -36,10 +36,11 @@ data class AdminStudentEnrollmentsUiState(
 }
 
 class AdminStudentEnrollmentsViewModel(
-    private val repository: AdminStudentEnrollmentsRepository
+    private val repository: AdminStudentEnrollmentsRepository,
+    initialSectionId: Long? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AdminStudentEnrollmentsUiState())
+    private val _uiState = MutableStateFlow(AdminStudentEnrollmentsUiState(sectionId = initialSectionId))
     val uiState = _uiState.asStateFlow()
 
     init {
@@ -128,7 +129,6 @@ class AdminStudentEnrollmentsViewModel(
                 _uiState.update {
                     it.copy(
                         studentUid = null,
-                        sectionId = null,
                         isSaving = false,
                         savedEnrollmentId = enrollmentId
                     )
@@ -160,9 +160,10 @@ class AdminStudentEnrollmentsViewModel(
 
     companion object {
         fun factory(
-            repository: AdminStudentEnrollmentsRepository
+            repository: AdminStudentEnrollmentsRepository,
+            initialSectionId: Long?
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AdminStudentEnrollmentsViewModel(repository) }
+            initializer { AdminStudentEnrollmentsViewModel(repository, initialSectionId) }
         }
     }
 }

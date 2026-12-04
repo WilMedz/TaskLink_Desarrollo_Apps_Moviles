@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -33,10 +34,12 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.ui.location.LocationScreen
 import com.example.tasklink.ui.profile.ProfileScreen
@@ -49,16 +52,6 @@ import com.example.tasklink.ui.admin.AdminTeachingAssignmentsScreen
 import com.example.tasklink.ui.admin.AdminStudentEnrollmentsScreen
 import com.example.tasklink.ui.student.StudentSectionsScreen
 import com.example.tasklink.ui.student.StudentTasksScreen
-private enum class AppDestination(
-    val route: String,
-    val label: String
-) {
-    HOME("inicio", "Inicio"),
-    TASKS("tareas", "Tareas"),
-    SCHEDULE("horario", "Horario"),
-    MAP("mapa", "Mapa"),
-    PROFILE("perfil", "Perfil")
-}
 
 @Composable
 fun TaskLinkNavigation(
@@ -69,16 +62,28 @@ fun TaskLinkNavigation(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    fun navigateTo(destination: AppDestination) {
-        navController.navigate(destination.route) {
-            popUpTo(
-                navController.graph.findStartDestination().id
-            ) {
-                saveState = true
-            }
+    val tabs = remember(role) { topLevelDestinations(role) }
 
+    fun navigateTo(
+        destination: AppDestination,
+        keepBackStack: Boolean = false,
+        initialSectionId: Long? = null
+    ) {
+        if (navController.currentDestination?.route == destination.routePattern) return
+
+        val route = if (initialSectionId == null) {
+            destination.route
+        } else {
+            "${destination.route}?$ENROLLMENT_SECTION_ID=$initialSectionId"
+        }
+        navController.navigate(route) {
+            if (!keepBackStack && destination in tabs) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                restoreState = true
+            }
             launchSingleTop = true
-            restoreState = true
         }
     }
 
@@ -113,11 +118,11 @@ fun TaskLinkNavigation(
                             bottom = 0
                         )
                     ) {
-                        AppDestination.entries.forEach { destination ->
+                        tabs.forEach { destination ->
                             val selected = currentDestination
                                 ?.hierarchy
                                 ?.any {
-                                    it.route == destination.route
+                                    it.route == destination.routePattern
                                 } == true
 
                             NavigationBarItem(
@@ -162,172 +167,85 @@ fun TaskLinkNavigation(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            composable(AppDestination.HOME.route) {
-                RoleHomeScreen(
-                    role = role,
-                    onTasks = {
-                        navigateTo(AppDestination.TASKS)
-                    },
-                    onSchedule = {
-                        navigateTo(AppDestination.SCHEDULE)
-                    },
-                    onMap = {
-                        navigateTo(AppDestination.MAP)
-                    },
-                    onProfile = {
-                        navigateTo(AppDestination.PROFILE)
-                    },
-                    onAccounts = {
-                        navController.navigate("usuarios") {
-                            launchSingleTop = true
-                        }
-                    },
-                    onMyCourses ={
-                        navController.navigate("mis-cursos"){
-                            launchSingleTop=true
-                        }
-                    },
-                    onAdminAssignments = {
-                        navController.navigate("asignaciones-docentes") {
-                            launchSingleTop = true
-                        }
-                    },
-                    onAdminEnrollments = {
-                        navController.navigate("matriculas") {
-                            launchSingleTop = true
-                        }
-                    },
-
-                    onStudentSections = {
-                        navController.navigate("mi-seccion") {
-                            launchSingleTop = true
-                        }
-                    }
-
-                )
-            }
-
-            composable(AppDestination.TASKS.route) {
-                if (role.canManageLocalAcademicData) {
-                    TasksScreen()
+            AppDestination.entries.forEach { destination ->
+                val arguments = if (destination == AppDestination.ADMIN_ENROLLMENTS) {
+                    listOf(navArgument(ENROLLMENT_SECTION_ID) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    })
                 } else {
-                    SectionScreen(
-                        title = "Mis tareas",
-                        description = "La consulta de tareas de tu " +
-                                "cuenta aún no está disponible."
-                    )
+                    emptyList()
                 }
-            }
+                composable(destination.routePattern, arguments = arguments) { entry ->
+                    if (!destination.isAvailableTo(role)) {
+                        SectionScreen(
+                            title = "Acceso restringido",
+                            description = "Esta pantalla requiere un rol autorizado."
+                        )
+                    } else {
+                        when (destination) {
+                            AppDestination.HOME -> RoleHomeScreen(
+                                role = role,
+                                onNavigate = { navigateTo(it) }
+                            )
 
-            composable(AppDestination.SCHEDULE.route) {
-                if (role.canManageLocalAcademicData) {
-                    ScheduleScreen()
-                } else {
-                    SectionScreen(
-                        title = "Mi horario",
-                        description = "La consulta del horario de tu " +
-                                "cuenta aún no está disponible."
-                    )
-                }
-            }
+                            AppDestination.LOCAL_TASKS -> TasksScreen()
+                            AppDestination.LOCAL_SCHEDULE -> ScheduleScreen()
+                            AppDestination.MAP -> LocationScreen()
+                            AppDestination.PROFILE -> ProfileScreen(onLogout = onLogout)
+                            AppDestination.ADMIN_ACCOUNTS -> AdminAccountsScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenAssignments = { navigateTo(AppDestination.ADMIN_ASSIGNMENTS) }
+                            )
 
-            composable(AppDestination.MAP.route) {
-                LocationScreen()
-            }
+                            AppDestination.ADMIN_ASSIGNMENTS -> AdminTeachingAssignmentsScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenAccounts = { navigateTo(AppDestination.ADMIN_ACCOUNTS) },
+                                onOpenEnrollments = { sectionId ->
+                                    navigateTo(
+                                        AppDestination.ADMIN_ENROLLMENTS,
+                                        keepBackStack = true,
+                                        initialSectionId = sectionId
+                                    )
+                                }
+                            )
 
-            composable(AppDestination.PROFILE.route) {
-                ProfileScreen(
-                    onLogout = onLogout
-                )
-            }
+                            AppDestination.ADMIN_ENROLLMENTS -> AdminStudentEnrollmentsScreen(
+                                initialSectionId = entry.arguments?.getLong(ENROLLMENT_SECTION_ID)
+                                    ?.takeIf { it > 0 },
+                                onBack = { navController.popBackStack() },
+                                onOpenAccounts = { navigateTo(AppDestination.ADMIN_ACCOUNTS) },
+                                onOpenAssignments = { navigateTo(AppDestination.ADMIN_ASSIGNMENTS) }
+                            )
 
-            composable("usuarios") {
-                if (role == AppRole.ADMIN) {
-                    AdminAccountsScreen(
-                        onBack = {
-                            navController.popBackStack()
-                        }
-                    )
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta administradora."
-                    )
-                }
-            }
+                            AppDestination.TEACHER_COURSES -> TeacherAssignmentsScreen(
+                                onBack = { navController.popBackStack() }
+                            )
 
-            composable("asignaciones-docentes") {
-                if (role == AppRole.ADMIN) {
-                    AdminTeachingAssignmentsScreen(
-                        onBack = { navController.popBackStack() }
-                    )
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta administradora."
-                    )
-                }
-            }
-            composable("matriculas") {
-                if (role == AppRole.ADMIN) {
-                    AdminStudentEnrollmentsScreen(
-                        onBack = { navController.popBackStack() }
-                    )
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta administradora."
-                    )
-                }
-            }
+                            AppDestination.STUDENT_SECTION -> StudentSectionsScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenTasks = {
+                                    navigateTo(AppDestination.STUDENT_TASKS, keepBackStack = true)
+                                }
+                            )
 
-            composable("mis-cursos") {
-                if (role == AppRole.DOCENTE) {
-                    TeacherAssignmentsScreen(
-                        onBack = { navController.popBackStack() }
-                    )
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta docente."
-                    )
-                }
-            }
+                            AppDestination.STUDENT_TASKS -> {
+                                val fromSection = navController.previousBackStackEntry
+                                    ?.destination?.route == AppDestination.STUDENT_SECTION.route
+                                val openSection: (() -> Unit)? = if (fromSection) null else {
+                                    { navigateTo(AppDestination.STUDENT_SECTION) }
+                                }
 
-            composable("mi-seccion") {
-                if (role == AppRole.ESTUDIANTE) {
-                    StudentSectionsScreen(
-                        onBack = { navController.popBackStack() },
-                        onOpenTasks = {
-                            navController.navigate("tareas-de-mi-seccion") {
-                                launchSingleTop = true
+                                StudentTasksScreen(
+                                    onBack = { navController.popBackStack() },
+                                    backLabel = if (fromSection) "Volver a mi sección" else "Volver al inicio",
+                                    onOpenSection = openSection
+                                )
                             }
                         }
-                    )
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta de estudiante."
-                    )
+                    }
                 }
             }
-
-            composable("tareas-de-mi-seccion") {
-                if (role == AppRole.ESTUDIANTE) {
-                    StudentTasksScreen(onBack = { navController.popBackStack() })
-                } else {
-                    SectionScreen(
-                        title = "Acceso restringido",
-                        description = "Esta sección requiere una cuenta de estudiante."
-                    )
-                }
-            }
-
-
-
-
-
-
         }
     }
 }
@@ -374,7 +292,9 @@ private fun DestinationIcon(
                     lineTo(19f, 9f)
                 }
 
-                AppDestination.TASKS -> {
+                AppDestination.LOCAL_TASKS,
+                AppDestination.STUDENT_TASKS,
+                AppDestination.ADMIN_ENROLLMENTS -> {
                     moveTo(5f, 3f)
                     lineTo(19f, 3f)
                     lineTo(19f, 21f)
@@ -399,7 +319,7 @@ private fun DestinationIcon(
                     lineTo(16f, 18f)
                 }
 
-                AppDestination.SCHEDULE -> {
+                AppDestination.LOCAL_SCHEDULE -> {
                     moveTo(4f, 5f)
                     lineTo(20f, 5f)
                     lineTo(20f, 21f)
@@ -423,6 +343,43 @@ private fun DestinationIcon(
 
                     moveTo(8f, 18f)
                     lineTo(10f, 18f)
+                }
+
+                AppDestination.TEACHER_COURSES,
+                AppDestination.STUDENT_SECTION -> {
+                    moveTo(12f, 5f)
+                    cubicTo(9f, 3f, 6f, 3f, 3f, 4f)
+                    lineTo(3f, 19f)
+                    cubicTo(6f, 18f, 9f, 18f, 12f, 20f)
+                    cubicTo(15f, 18f, 18f, 18f, 21f, 19f)
+                    lineTo(21f, 4f)
+                    cubicTo(18f, 3f, 15f, 3f, 12f, 5f)
+                    close()
+                    moveTo(12f, 5f)
+                    lineTo(12f, 20f)
+                }
+
+                AppDestination.ADMIN_ACCOUNTS -> {
+                    addOval(Rect(5f, 3f, 13f, 11f))
+                    moveTo(2f, 21f)
+                    lineTo(2f, 19f)
+                    cubicTo(2f, 13f, 16f, 13f, 16f, 19f)
+                    lineTo(16f, 21f)
+                    addOval(Rect(16f, 5f, 22f, 11f))
+                    moveTo(19f, 14f)
+                    cubicTo(21f, 14f, 23f, 16f, 23f, 19f)
+                    lineTo(23f, 21f)
+                }
+
+                AppDestination.ADMIN_ASSIGNMENTS -> {
+                    addOval(Rect(3f, 3f, 9f, 9f))
+                    addOval(Rect(15f, 15f, 21f, 21f))
+                    moveTo(9f, 6f)
+                    lineTo(18f, 6f)
+                    lineTo(18f, 15f)
+                    moveTo(15f, 12f)
+                    lineTo(18f, 15f)
+                    lineTo(21f, 12f)
                 }
 
                 AppDestination.MAP -> {

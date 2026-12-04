@@ -59,6 +59,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/student-enrollments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/sections").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/teacher/tasks").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/teacher/tasks").authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/teacher/tasks/*/submissions",
+                                "/api/teacher/tasks/*/submissions/*/attachment"
+                        ).authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/teacher/tasks/*/submissions/*/grade").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/tasks").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/student/tasks/*/submissions").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/tasks/*/submission").authenticated()

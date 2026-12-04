@@ -1,5 +1,6 @@
 package com.tasklink.backend.academic;
 
+import com.tasklink.backend.account.UserAccount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
@@ -19,4 +20,7 @@ public interface TeachingAssignmentRepository
         """)
     List<TeachingAssignment> findForTeacher(@Param("teacherUid") String teacherUid);
     Optional<TeachingAssignment> findByIdAndTeacher_Uid(Long id, String teacherUid);
+    Optional<TeachingAssignment> findByTeacherAndCourseAndSection(
+            UserAccount teacher, Course course, SchoolSection section
+    );
 }

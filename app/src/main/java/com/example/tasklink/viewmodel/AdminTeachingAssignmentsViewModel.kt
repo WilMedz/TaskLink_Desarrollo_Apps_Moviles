@@ -29,6 +29,7 @@ data class AdminTeachingAssignmentsUiState(
     val loadError: String? = null,
     val saveError: String? = null,
     val savedAssignmentId: Long? = null,
+    val savedSectionId: Long? = null,
     val isCreatingCatalogItem: Boolean = false,
     val catalogError: String? = null,
     val catalogMessage: String? = null
@@ -165,7 +166,8 @@ class AdminTeachingAssignmentsViewModel(
                         courseId = null,
                         sectionId = null,
                         isSaving = false,
-                        savedAssignmentId = assignmentId
+                        savedAssignmentId = assignmentId,
+                        savedSectionId = sectionId
                     )
                 }
             } catch (exception: CancellationException) {
@@ -191,22 +193,27 @@ class AdminTeachingAssignmentsViewModel(
     fun createCourse(name: String) {
         if (name.isBlank()) return
 
-        createCatalogItem("Curso registrado.") {
-            repository.createCourse(name.trim())
-        }
+        createCatalogItem(
+            successMessage = "Curso registrado y seleccionado.",
+            create = { repository.createCourse(name.trim()) },
+            select = { state, id -> state.copy(courseId = id) }
+        )
     }
 
     fun createSection(schoolYear: Int, grade: String, name: String) {
         if (schoolYear <= 0 || grade.isBlank() || name.isBlank()) return
 
-        createCatalogItem("Sección registrada.") {
-            repository.createSection(schoolYear, grade.trim(), name.trim())
-        }
+        createCatalogItem(
+            successMessage = "Sección registrada y seleccionada.",
+            create = { repository.createSection(schoolYear, grade.trim(), name.trim()) },
+            select = { state, id -> state.copy(sectionId = id) }
+        )
     }
 
     private fun createCatalogItem(
         successMessage: String,
-        create: suspend () -> Long
+        create: suspend () -> Long,
+        select: (AdminTeachingAssignmentsUiState, Long) -> AdminTeachingAssignmentsUiState
     ) {
         if (!_uiState.value.canSelect) return
 
@@ -220,9 +227,9 @@ class AdminTeachingAssignmentsViewModel(
 
         viewModelScope.launch {
             try {
-                create()
+                val id = create()
                 _uiState.update {
-                    it.copy(
+                    select(it, id).copy(
                         isCreatingCatalogItem = false,
                         catalogMessage = successMessage
                     )

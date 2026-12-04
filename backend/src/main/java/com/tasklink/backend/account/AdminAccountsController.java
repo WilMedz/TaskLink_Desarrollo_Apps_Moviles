@@ -92,7 +92,8 @@ public class AdminAccountsController {
         return new AccountResponse(
                 account.getUid(),
                 account.getRole().name(),
-                account.isActive()
+                account.isActive(),
+                account.getDisplayName()
         );
     }
 
@@ -105,7 +106,8 @@ public class AdminAccountsController {
     public record AccountResponse(
             String uid,
             String rol,
-            boolean active
+            boolean active,
+            String displayName
     ) {
     }
 

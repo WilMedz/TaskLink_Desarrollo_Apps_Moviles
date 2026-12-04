@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,7 +32,8 @@ import com.example.tasklink.viewmodel.StudentSectionsViewModel
 @Composable
 fun StudentSectionsScreen(
     onBack: () -> Unit,
-    onOpenTasks:()-> Unit) {
+    onOpenTasks: () -> Unit
+) {
     val storage = TaskLinkApp.get().storage()
     val factory = remember(storage) {
         val api = RetrofitClient.build(storage)
@@ -56,9 +58,6 @@ fun StudentSectionsScreen(
                 title = "Mi sección",
                 subtitle = "Consulta las secciones en las que estás matriculado."
             )
-            OutlinedButton(onClick = onOpenTasks) {
-                Text("Tareas de mi sección")
-            }
         }
 
         when {
@@ -76,21 +75,26 @@ fun StudentSectionsScreen(
             }
 
             state.sections.isEmpty() -> item {
-                Text("Todavía no tienes una sección asignada.")
+                Text("Todavía no tienes una sección asignada. Solicita tu matrícula a administración.")
             }
 
-            else -> items(state.sections, key = { it.id }) { section ->
-                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Grado ${section.grade} · Sección ${section.name}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text("Año escolar ${section.schoolYear}")
+            else -> {
+                items(state.sections, key = { it.id }) { section ->
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Grado ${section.grade} · Sección ${section.name}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text("Año escolar ${section.schoolYear}")
+                        }
                     }
+                }
+                item {
+                    Button(onClick = onOpenTasks) { Text("Ver tareas de mi sección") }
                 }
             }
         }

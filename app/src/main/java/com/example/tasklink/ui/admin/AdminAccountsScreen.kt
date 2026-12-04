@@ -40,7 +40,8 @@ import com.example.tasklink.viewmodel.AdminAccountsViewModel
 
 @Composable
 fun AdminAccountsScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAssignments: () -> Unit
 ) {
     val storage = TaskLinkApp.get().storage()
 
@@ -86,7 +87,7 @@ fun AdminAccountsScreen(
         item {
             PageHeader(
                 title = "Usuarios",
-                subtitle = "Cuentas registradas en TaskLink."
+                subtitle = "Comprueba que docentes y estudiantes tengan el rol correcto y estén activos."
             )
         }
 
@@ -200,6 +201,13 @@ fun AdminAccountsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
 
+                    account.displayName?.takeIf { it.isNotBlank() }?.let { name ->
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
                     Text(
                         text = "UID de Firebase",
                         style = MaterialTheme.typography.labelLarge,
@@ -253,6 +261,14 @@ fun AdminAccountsScreen(
                             Text("Siguiente")
                         }
                     }
+                }
+            }
+        }
+
+        if (!state.isLoading && state.error == null && state.accounts.isNotEmpty()) {
+            item {
+                OutlinedButton(onClick = onOpenAssignments) {
+                    Text("Continuar a asignaciones")
                 }
             }
         }

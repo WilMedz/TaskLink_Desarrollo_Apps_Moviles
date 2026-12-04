@@ -162,7 +162,9 @@ public class TaskSubmissionService {
                 submission.getComment(),
                 submission.getSubmittedAt(),
                 submission.getStatus(),
-                fileName
+                fileName,
+                submission.getGrade(),
+                submission.getFeedback()
         );
     }
 
@@ -170,7 +172,9 @@ public class TaskSubmissionService {
             String comment,
             Instant submittedAt,
             TaskSubmission.Status status,
-            String attachmentName
+            String attachmentName,
+            Integer grade,
+            String feedback
     ) {}
 
 

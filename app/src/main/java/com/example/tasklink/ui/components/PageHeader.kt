@@ -25,7 +25,7 @@ import com.example.tasklink.R
 @Composable
 fun PageHeader(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -72,10 +72,12 @@ fun PageHeader(
             }
         }
 
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

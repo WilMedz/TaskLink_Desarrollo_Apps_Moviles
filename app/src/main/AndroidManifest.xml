@@ -29,6 +29,15 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <provider
+            android:name=".data.remote.TeacherAttachmentProvider"
+            android:authorities="${applicationId}.teacher-attachments"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/teacher_attachment_paths" />
+        </provider>
 
 
         <activity android:name=".ui.auth.LoginActivity" android:exported="true">

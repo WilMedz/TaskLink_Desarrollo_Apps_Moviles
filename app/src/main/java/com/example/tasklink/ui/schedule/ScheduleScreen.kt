@@ -86,7 +86,7 @@ fun ScheduleScreen() {
     ) {
         item {
             PageHeader(
-                title = "Horario",
+                title = "Horario local",
                 subtitle = "Organiza tus cursos, secciones y clases."
             )
         }

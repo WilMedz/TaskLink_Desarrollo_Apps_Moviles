@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -66,6 +67,29 @@ class TeacherTasksAccessTest {
                 .andExpect(jsonPath("$.title").value("Investigar el ciclo del agua"))
                 .andExpect(jsonPath("$.dueDate").value(dueDate.toString()))
                 .andExpect(jsonPath("$.status").value("PUBLICADA"));
+
+        mvc.perform(listTasks().with(account(DOCENTE, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Investigar el ciclo del agua"));
+    }
+
+    @Test
+    void teacherCanOpenACourseWithoutPublishedTasks() throws Exception {
+        mvc.perform(listTasks().with(account(DOCENTE, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void publishedTaskListRequiresVerifiedOwner() throws Exception {
+        mvc.perform(listTasks().with(account(OTRO_DOCENTE, true)))
+                .andExpect(status().isNotFound());
+        mvc.perform(listTasks().with(account(ESTUDIANTE, true)))
+                .andExpect(status().isForbidden());
+        mvc.perform(listTasks().with(account(DOCENTE, false)))
+                .andExpect(status().isForbidden());
+        mvc.perform(listTasks()).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -103,6 +127,10 @@ class TeacherTasksAccessTest {
                           "dueDate": "%s"
                         }
                         """.formatted(assignmentId, dueDate));
+    }
+
+    private MockHttpServletRequestBuilder listTasks() {
+        return get("/api/teacher/tasks").param("assignmentId", assignmentId.toString());
     }
 
     private static RequestPostProcessor account(String uid, boolean verified) {

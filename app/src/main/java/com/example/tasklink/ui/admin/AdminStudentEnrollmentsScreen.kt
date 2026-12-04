@@ -32,9 +32,14 @@ import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.viewmodel.AdminStudentEnrollmentsViewModel
 
 @Composable
-fun AdminStudentEnrollmentsScreen(onBack: () -> Unit) {
+fun AdminStudentEnrollmentsScreen(
+    initialSectionId: Long?,
+    onBack: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenAssignments: () -> Unit
+) {
     val storage = TaskLinkApp.get().storage()
-    val factory = remember(storage) {
+    val factory = remember(storage, initialSectionId) {
         val retrofit = RetrofitClient.build(storage)
         val accountsRepository = RetrofitAdminAccountsRepository(
             retrofit.create(AdminAccountsApi::class.java)
@@ -48,7 +53,7 @@ fun AdminStudentEnrollmentsScreen(onBack: () -> Unit) {
             accountsRepository = accountsRepository,
             loadSectionOptions = catalogRepository::loadSections
         )
-        AdminStudentEnrollmentsViewModel.factory(repository)
+        AdminStudentEnrollmentsViewModel.factory(repository, initialSectionId)
     }
 
     val model: AdminStudentEnrollmentsViewModel = viewModel(factory = factory)
@@ -62,12 +67,12 @@ fun AdminStudentEnrollmentsScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         TextButton(onClick = onBack) {
-            Text("Volver al inicio")
+            Text(if (initialSectionId == null) "Volver al inicio" else "Volver a asignaciones")
         }
 
         PageHeader(
             title = "Matrículas",
-            subtitle = "Vincula a un estudiante activo con su sección."
+            subtitle = "El estudiante verá las tareas que sus docentes publiquen en esta sección."
         )
 
         when {
@@ -91,21 +96,31 @@ fun AdminStudentEnrollmentsScreen(onBack: () -> Unit) {
                     label = "Estudiante",
                     options = state.students,
                     selected = state.students.firstOrNull { it.uid == state.studentUid },
-                    optionLabel = { it.uid },
+                    optionLabel = { it.label },
                     emptyMessage = "No hay estudiantes activos.",
                     enabled = state.canSelect,
                     onSelect = { model.selectStudent(it.uid) }
                 )
+                if (state.students.isEmpty()) {
+                    TextButton(onClick = onOpenAccounts) {
+                        Text("Revisar usuarios")
+                    }
+                }
 
                 AssignmentPicker(
                     label = "Grado y sección",
                     options = state.sections,
                     selected = state.sections.firstOrNull { it.id == state.sectionId },
                     optionLabel = { "${it.grade} · ${it.name} (${it.schoolYear})" },
-                    emptyMessage = "No hay secciones registradas.",
+                    emptyMessage = "Primero registra una sección para poder matricular.",
                     enabled = state.canSelect,
                     onSelect = { model.selectSection(it.id) }
                 )
+                if (state.sections.isEmpty()) {
+                    TextButton(onClick = onOpenAssignments) {
+                        Text("Ir a asignaciones")
+                    }
+                }
 
                 Button(
                     onClick = model::saveEnrollment,
@@ -120,7 +135,10 @@ fun AdminStudentEnrollmentsScreen(onBack: () -> Unit) {
                 }
 
                 if (state.savedEnrollmentId != null) {
-                    Text("Matrícula registrada.", color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "Matrícula registrada. Puedes elegir otro estudiante para esta sección.",
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }

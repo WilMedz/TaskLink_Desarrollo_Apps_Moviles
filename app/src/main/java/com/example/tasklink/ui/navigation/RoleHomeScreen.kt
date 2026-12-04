@@ -50,7 +50,9 @@ fun RoleHomeScreen(
     onProfile: () -> Unit,
     onAccounts: (() -> Unit)? = null,
     onMyCourses: (() -> Unit)? = null,
-    onAdminAssignments: (() -> Unit)? = null
+    onAdminAssignments: (() -> Unit)? = null,
+    onAdminEnrollments: (() -> Unit)? = null,
+    onStudentSections: (() -> Unit)? = null
 
 ) {
     val canManage = role.canManageLocalAcademicData
@@ -86,7 +88,6 @@ fun RoleHomeScreen(
                     onClick = onTasks
                 )
             )
-
             add(
                 HomeModule(
                     number = "02",
@@ -105,7 +106,6 @@ fun RoleHomeScreen(
                 onClick = onMap
             )
         )
-
         add(
             HomeModule(
                 number = if (canManage) "04" else "02",
@@ -126,17 +126,26 @@ fun RoleHomeScreen(
                     )
                 )
             }
-        }
-
-        onAdminAssignments?.let { openAssignments ->
-            add(
-                HomeModule(
-                    number = "06",
-                    title = "Asignaciones docentes",
-                    description = "Asigna cursos y secciones a docentes.",
-                    onClick = openAssignments
+            onAdminAssignments?.let { openAssignments ->
+                add(
+                    HomeModule(
+                        number = "06",
+                        title = "Asignaciones docentes",
+                        description = "Asigna cursos y secciones a docentes.",
+                        onClick = openAssignments
+                    )
                 )
-            )
+            }
+            onAdminEnrollments?.let { openEnrollments ->
+                add(
+                    HomeModule(
+                        number = "07",
+                        title = "Matrículas",
+                        description = "Vincula estudiantes con sus secciones.",
+                        onClick = openEnrollments
+                    )
+                )
+            }
         }
 
         if (role == AppRole.DOCENTE) {
@@ -152,8 +161,20 @@ fun RoleHomeScreen(
             }
         }
 
-
+        if (role == AppRole.ESTUDIANTE) {
+            onStudentSections?.let { openSections ->
+                add(
+                    HomeModule(
+                        number = "03",
+                        title = "Mi sección",
+                        description = "Consulta tu matrícula escolar.",
+                        onClick = openSections
+                    )
+                )
+            }
+        }
     }
+
 
     val fontScale = LocalDensity.current.fontScale
 

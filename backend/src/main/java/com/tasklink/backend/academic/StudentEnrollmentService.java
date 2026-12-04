@@ -1,9 +1,12 @@
 package com.tasklink.backend.academic;
 
+import java.util.List;
+
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccount;
 import com.tasklink.backend.account.UserAccountRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -60,5 +63,25 @@ public class StudentEnrollmentService {
         }
 
         return enrollments.saveAndFlush(new StudentEnrollment(student, section));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SchoolSection> listSectionsForStudent(Jwt jwt) {
+        String studentUid = jwt.getSubject();
+
+        boolean verified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
+        boolean activeStudent = accounts.findById(studentUid)
+                .map(account -> account.isActive()
+                        && account.getRole() == AccountRole.ESTUDIANTE)
+                .orElse(false);
+
+        if (!verified || !activeStudent) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La consulta requiere una cuenta de estudiante activa y verificada."
+            );
+        }
+
+        return enrollments.findSectionsByStudentUid(studentUid);
     }
 }

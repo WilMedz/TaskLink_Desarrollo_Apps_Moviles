@@ -1,0 +1,29 @@
+package com.tasklink.backend.academic;
+
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface AcademicTaskRepository extends JpaRepository<AcademicTask, Long> {
+
+    @Query("""
+            select task
+            from AcademicTask task
+            join fetch task.assignment assignment
+            join fetch assignment.course
+            join fetch assignment.section section
+            where task.status = :status
+              and exists (
+                  select enrollment.id
+                  from StudentEnrollment enrollment
+                  where enrollment.student.uid = :studentUid
+                    and enrollment.section.id = section.id
+              )
+            order by task.dueDate asc, task.id asc
+            """)
+    List<AcademicTask> findForStudent(
+            @Param("studentUid") String studentUid,
+            @Param("status") AcademicTask.Status status
+    );
+}

@@ -10,13 +10,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
-
+import com.example.tasklink.data.repository.PublishTeacherTaskRequest
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+import kotlinx.coroutines.flow.update
 data class TeacherAssignmentsUiState(
     val assignments: List<TeacherAssignment> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val isPublishing: Boolean = false,
+    val publishError: String? = null,
+    val publishedTaskId: Long? = null
 )
-
 class TeacherAssignmentsViewModel(
     private val repository: TeacherAssignmentsRepository
 ) : ViewModel() {
@@ -26,6 +31,61 @@ class TeacherAssignmentsViewModel(
 
     init {
         load()
+    }
+
+    fun clearPublicationFeedback() {
+        _uiState.update { it.copy(publishError = null, publishedTaskId = null) }
+    }
+
+    fun publishTask(assignmentId: Long, title: String, description: String, dueDate: String) {
+        val state = _uiState.value
+        if (state.isPublishing || state.publishedTaskId != null) return
+        if (state.assignments.none { it.assignmentId == assignmentId }) return
+
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty() || cleanTitle.length > 120) {
+            _uiState.update { it.copy(publishError = "Escribe un título de 1 a 120 caracteres.") }
+            return
+        }
+
+        val date = try {
+            LocalDate.parse(dueDate.trim())
+        } catch (_: DateTimeParseException) {
+            _uiState.update { it.copy(publishError = "Ingresa la fecha en formato AAAA-MM-DD.") }
+            return
+        }
+
+        if (date.isBefore(LocalDate.now())) {
+            _uiState.update { it.copy(publishError = "La fecha límite debe ser hoy o posterior.") }
+            return
+        }
+
+        _uiState.update { it.copy(isPublishing = true, publishError = null) }
+
+        viewModelScope.launch {
+            try {
+                val id = repository.publish(
+                    PublishTeacherTaskRequest(
+                        assignmentId = assignmentId,
+                        title = cleanTitle,
+                        description = description.trim(),
+                        dueDate = date.toString()
+                    )
+                )
+                _uiState.update { it.copy(isPublishing = false, publishedTaskId = id) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val message = when ((error as? HttpException)?.code()) {
+                    400 -> "Revisa el título y la fecha límite."
+                    401 -> "Tu sesión venció. Vuelve a iniciar sesión."
+                    403 -> "Tu cuenta no tiene permiso para publicar tareas."
+                    404 -> "Esta asignación ya no está disponible."
+                    else -> "No se pudo confirmar la publicación."
+                }
+                _uiState.update { it.copy(isPublishing = false, publishError = message) }
+            }
+        }
     }
 
     fun load() {

@@ -46,6 +46,9 @@ import com.example.tasklink.util.AppRole
 import com.example.tasklink.ui.admin.AdminAccountsScreen
 import com.example.tasklink.ui.teacher.TeacherAssignmentsScreen
 import com.example.tasklink.ui.admin.AdminTeachingAssignmentsScreen
+import com.example.tasklink.ui.admin.AdminStudentEnrollmentsScreen
+import com.example.tasklink.ui.student.StudentSectionsScreen
+import com.example.tasklink.ui.student.StudentTasksScreen
 private enum class AppDestination(
     val route: String,
     val label: String
@@ -188,6 +191,17 @@ fun TaskLinkNavigation(
                         navController.navigate("asignaciones-docentes") {
                             launchSingleTop = true
                         }
+                    },
+                    onAdminEnrollments = {
+                        navController.navigate("matriculas") {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onStudentSections = {
+                        navController.navigate("mi-seccion") {
+                            launchSingleTop = true
+                        }
                     }
 
                 )
@@ -254,6 +268,18 @@ fun TaskLinkNavigation(
                     )
                 }
             }
+            composable("matriculas") {
+                if (role == AppRole.ADMIN) {
+                    AdminStudentEnrollmentsScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta administradora."
+                    )
+                }
+            }
 
             composable("mis-cursos") {
                 if (role == AppRole.DOCENTE) {
@@ -267,6 +293,39 @@ fun TaskLinkNavigation(
                     )
                 }
             }
+
+            composable("mi-seccion") {
+                if (role == AppRole.ESTUDIANTE) {
+                    StudentSectionsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenTasks = {
+                            navController.navigate("tareas-de-mi-seccion") {
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta de estudiante."
+                    )
+                }
+            }
+
+            composable("tareas-de-mi-seccion") {
+                if (role == AppRole.ESTUDIANTE) {
+                    StudentTasksScreen(onBack = { navController.popBackStack() })
+                } else {
+                    SectionScreen(
+                        title = "Acceso restringido",
+                        description = "Esta sección requiere una cuenta de estudiante."
+                    )
+                }
+            }
+
+
+
+
 
 
         }

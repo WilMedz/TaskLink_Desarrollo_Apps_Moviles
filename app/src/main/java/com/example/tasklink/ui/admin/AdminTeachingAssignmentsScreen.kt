@@ -194,7 +194,7 @@ fun AdminTeachingAssignmentsScreen(onBack: () -> Unit) {
 
 
 @Composable
-private fun <T : Any> AssignmentPicker(
+internal fun <T : Any> AssignmentPicker(
     label: String,
     options: List<T>,
     selected: T?,

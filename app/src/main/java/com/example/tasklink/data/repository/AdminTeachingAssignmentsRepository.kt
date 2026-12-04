@@ -136,21 +136,7 @@ class RetrofitAdminTeachingAssignmentsRepository(
     }
 
     override suspend fun loadActiveTeachers(): List<AdminAccount> {
-        val teachers = mutableListOf<AdminAccount>()
-        var page = 0
-
-        while (true) {
-            val result = accountsRepository.loadPage(page)
-            teachers.addAll(
-                result.accounts.filter { it.role == AppRole.DOCENTE && it.active }
-            )
-
-            if (page + 1 >= result.totalPages) {
-                return teachers.distinctBy { it.uid }
-            }
-
-            page++
-        }
+        return accountsRepository.loadActiveAccountsByRole(AppRole.DOCENTE)
     }
 
     override suspend fun createAssignment(

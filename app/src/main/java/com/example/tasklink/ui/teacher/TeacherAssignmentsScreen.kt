@@ -19,6 +19,12 @@ import com.example.tasklink.data.repository.TeacherAssignmentsApi
 import com.example.tasklink.data.repository.TeacherAssignmentsRepository
 import com.example.tasklink.ui.components.PageHeader
 import com.example.tasklink.viewmodel.TeacherAssignmentsViewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 @Composable
 fun TeacherAssignmentsScreen(onBack: () -> Unit) {
@@ -35,6 +41,24 @@ fun TeacherAssignmentsScreen(onBack: () -> Unit) {
 
     val coursesViewModel: TeacherAssignmentsViewModel = viewModel(factory = factory)
     val state by coursesViewModel.uiState.collectAsStateWithLifecycle()
+    var selectedAssignmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(state.publishedTaskId) {
+        if (state.publishedTaskId != null) selectedAssignmentId = null
+    }
+
+    state.assignments.firstOrNull { it.assignmentId == selectedAssignmentId }?.let { assignment ->
+        PublishTaskDialog(
+            courseAndSection = "${assignment.courseName} · ${assignment.grade} · " +
+                    "Sección ${assignment.sectionName} (${assignment.schoolYear})",
+            isPublishing = state.isPublishing,
+            error = state.publishError,
+            onDismiss = { selectedAssignmentId = null },
+            onPublish = { title, description, dueDate ->
+                coursesViewModel.publishTask(assignment.assignmentId, title, description, dueDate)
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -46,6 +70,9 @@ fun TeacherAssignmentsScreen(onBack: () -> Unit) {
                 Text("Volver al inicio")
             }
             PageHeader("Mis cursos", "Consulta tus cursos y secciones asignados.")
+            if (state.publishedTaskId != null) {
+                Text("Tarea publicada.", color = MaterialTheme.colorScheme.primary)
+            }
         }
 
         when {
@@ -75,9 +102,84 @@ fun TeacherAssignmentsScreen(onBack: () -> Unit) {
                         Text(assignment.courseName, style = MaterialTheme.typography.titleMedium)
                         Text("${assignment.grade} · Sección ${assignment.sectionName}")
                         Text("Año escolar ${assignment.schoolYear}")
+                        OutlinedButton(
+                            enabled = !state.isPublishing,
+                            onClick = {
+                                coursesViewModel.clearPublicationFeedback()
+                                selectedAssignmentId = assignment.assignmentId
+                            }
+                        ) {
+                            Text("Publicar tarea")
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun PublishTaskDialog(
+    courseAndSection: String,
+    isPublishing: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onPublish: (String, String, String) -> Unit
+) {
+    var title by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var dueDate by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = { if (!isPublishing) onDismiss() },
+        title = { Text("Publicar tarea") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(courseAndSection)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título") },
+                    singleLine = true,
+                    enabled = !isPublishing,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Descripción (opcional)") },
+                    minLines = 2,
+                    enabled = !isPublishing,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = dueDate,
+                    onValueChange = { dueDate = it },
+                    label = { Text("Fecha límite") },
+                    supportingText = { Text("Formato AAAA-MM-DD") },
+                    singleLine = true,
+                    enabled = !isPublishing,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onPublish(title, description, dueDate) },
+                enabled = !isPublishing
+            ) {
+                Text(if (isPublishing) "Publicando…" else "Publicar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isPublishing) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+

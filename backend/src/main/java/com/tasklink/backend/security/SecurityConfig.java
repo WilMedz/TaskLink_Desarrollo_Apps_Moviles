@@ -8,6 +8,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableMethodSecurity
@@ -34,6 +35,7 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/health"
@@ -55,6 +57,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/teacher/assignments").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/student-enrollments").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/student/sections").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/teacher/tasks").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/student/tasks").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/student/tasks/*/submissions").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/student/tasks/*/submission").authenticated()
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(resourceServer ->

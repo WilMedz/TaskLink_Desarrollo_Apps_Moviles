@@ -1,0 +1,197 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:tasklink_flutter/src/models.dart';
+import 'package:tasklink_flutter/src/tasklink_api.dart';
+import 'package:test/test.dart';
+
+const _profiles = {
+  'ESTUDIANTE': AppRole.student,
+  'DOCENTE': AppRole.teacher,
+  'TUTOR': AppRole.tutor,
+  'ADMIN': AppRole.admin,
+};
+
+TaskLinkApi apiWith(MockClient client) => TaskLinkApi(
+  client,
+  TaskLinkApi.parseBaseUrl('https://tasklink.example/api', allowHttp: false),
+);
+
+http.Response jsonResponse(Object? body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+Map<String, Object?> taskJson(int id, String dueDate, {bool? graded}) => {
+  'id': id,
+  'title': 'Actividad $id',
+  'description': 'Descripción',
+  'dueDate': dueDate,
+  'courseName': 'Ciencia y Tecnología',
+  'submissionStatus': null,
+  'graded': ?graded,
+};
+
+void main() {
+  test(
+    'usa el campo rol y autoriza según el perfil devuelto por el servidor',
+    () async {
+      for (final entry in _profiles.entries) {
+        final api = apiWith(
+          MockClient((request) async {
+            expect(request.method, 'GET');
+            expect(request.url.path, '/api/access');
+            expect(request.headers['Authorization'], 'Bearer token');
+            return jsonResponse({
+              'uid': 'estudiante-prueba',
+              'rol': entry.key,
+              'emailVerified': true,
+            });
+          }),
+        );
+        final access = await api.loadAccess(
+          'estudiante-prueba',
+          (_) async => 'token',
+        );
+        expect(access.role, entry.value);
+      }
+    },
+  );
+
+  test('rechaza un perfil de otro usuario y los roles desconocidos', () async {
+    final otherAccount = apiWith(
+      MockClient(
+        (_) async => jsonResponse({
+          'uid': 'otra-cuenta',
+          'rol': 'ESTUDIANTE',
+          'emailVerified': true,
+        }),
+      ),
+    );
+    await expectLater(
+      otherAccount.loadAccess('estudiante-prueba', (_) async => 'token'),
+      throwsA(
+        isA<TaskLinkException>().having(
+          (error) => error.statusCode,
+          'status',
+          403,
+        ),
+      ),
+    );
+    final invalidRole = apiWith(
+      MockClient(
+        (_) async => jsonResponse({
+          'uid': 'estudiante-prueba',
+          'rol': 'INVITADO',
+          'emailVerified': true,
+        }),
+      ),
+    );
+    await expectLater(
+      invalidRole.loadAccess('estudiante-prueba', (_) async => 'token'),
+      throwsA(isA<TaskLinkException>()),
+    );
+  });
+
+  test(
+    'renueva el token una vez y lee las tareas de la sección en orden',
+    () async {
+      final requests = <String?>[];
+      final refreshes = <bool>[];
+      final api = apiWith(
+        MockClient((request) async {
+          requests.add(request.headers['Authorization']);
+          expect(request.url.path, '/api/student/tasks');
+          if (requests.length == 1) return jsonResponse({}, 401);
+          return jsonResponse([
+            taskJson(2, '2026-12-10', graded: true),
+            taskJson(1, '2026-12-05'),
+          ]);
+        }),
+      );
+      final tasks = await api.loadStudentTasks((refresh) async {
+        refreshes.add(refresh);
+        return refresh ? 'nuevo' : 'anterior';
+      });
+      expect(refreshes, [false, true]);
+      expect(requests, ['Bearer anterior', 'Bearer nuevo']);
+      expect(tasks.map((task) => task.id), [1, 2]);
+      expect(tasks.map((task) => task.graded), [false, true]);
+      expect(tasks.first.courseName, 'Ciencia y Tecnología');
+    },
+  );
+
+  test('una segunda respuesta 401 termina el reintento', () async {
+    var attempts = 0;
+    final api = apiWith(
+      MockClient((_) async {
+        attempts++;
+        return jsonResponse({}, 401);
+      }),
+    );
+    await expectLater(
+      api.loadStudentTasks((_) async => 'token'),
+      throwsA(
+        isA<TaskLinkException>().having(
+          (error) => error.statusCode,
+          'status',
+          401,
+        ),
+      ),
+    );
+    expect(attempts, 2);
+  });
+
+  test('403 se informa sin renovar el token', () async {
+    final refreshes = <bool>[];
+    final api = apiWith(MockClient((_) async => jsonResponse({}, 403)));
+    await expectLater(
+      api.loadStudentTasks((refresh) async {
+        refreshes.add(refresh);
+        return 'token';
+      }),
+      throwsA(
+        isA<TaskLinkException>().having(
+          (error) => error.statusCode,
+          'status',
+          403,
+        ),
+      ),
+    );
+    expect(refreshes, [false]);
+  });
+
+  test(
+    'vencer una tarea usa el día local, y una calificación tiene prioridad',
+    () {
+      final today = DateTime(2026, 12, 4, 16);
+      final overdue = StudentTask.fromJson(taskJson(1, '2026-12-03'));
+      final dueToday = StudentTask.fromJson(taskJson(1, '2026-12-04'));
+      final graded = StudentTask.fromJson(
+        taskJson(1, '2026-12-03', graded: true),
+      );
+      expect(overdue.stateOn(today), TaskState.overdue);
+      expect(dueToday.stateOn(today), TaskState.pending);
+      expect(graded.stateOn(today), TaskState.graded);
+    },
+  );
+
+  test('permite HTTP en desarrollo y exige HTTPS en lanzamiento', () {
+    expect(
+      TaskLinkApi.parseBaseUrl(
+        'http://10.0.2.2:8080/api',
+        allowHttp: true,
+      ).path,
+      '/api/',
+    );
+    expect(
+      () => TaskLinkApi.parseBaseUrl(
+        'http://tasklink.example/api',
+        allowHttp: false,
+      ),
+      throwsFormatException,
+    );
+  });
+}

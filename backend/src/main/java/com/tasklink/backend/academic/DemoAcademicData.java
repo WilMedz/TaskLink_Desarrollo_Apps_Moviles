@@ -70,7 +70,9 @@ public class DemoAcademicData implements ApplicationRunner {
         Course course = courses.findByNameKey(COURSE.toLowerCase(Locale.ROOT))
                 .orElseGet(() -> courses.save(new Course(COURSE)));
         SchoolSection section = sections
-                .findBySchoolYearAndGradeKeyAndNameKey(year, GRADE, SECTION.toLowerCase(Locale.ROOT))
+                .findBySchoolYearAndPeriodAndGradeKeyAndNameKey(
+                        year, Integer.toString(year), GRADE, SECTION.toLowerCase(Locale.ROOT)
+                )
                 .orElseGet(() -> sections.save(new SchoolSection(year, GRADE, SECTION)));
 
         TeachingAssignment assignment = assignments.findByTeacherAndCourseAndSection(teacher, course, section)

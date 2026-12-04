@@ -15,7 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-                "spring.datasource.url=jdbc:h2:mem:tasklink-tests",
+                "spring.datasource.url=jdbc:h2:mem:tasklink-access-tests;DB_CLOSE_DELAY=-1",
+                "spring.flyway.enabled=true",
                 "spring.jpa.hibernate.ddl-auto=validate"
         }
 )

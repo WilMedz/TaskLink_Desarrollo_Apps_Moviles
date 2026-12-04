@@ -7,8 +7,8 @@ import java.util.Locale;
 @Table(
         name = "school_sections",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_school_section_year_grade_name",
-                columnNames = {"school_year", "grade_key", "name_key"}
+                name = "uk_school_section_year_period_grade_name",
+                columnNames = {"school_year", "school_period", "grade_key", "name_key"}
         )
 )
 public class SchoolSection {
@@ -19,6 +19,9 @@ public class SchoolSection {
 
     @Column(name = "school_year", nullable = false)
     private int schoolYear;
+
+    @Column(name = "school_period", nullable = false, length = 32)
+    private String period;
 
     @Column(nullable = false, length = 60)
     private String grade;
@@ -36,6 +39,10 @@ public class SchoolSection {
     }
 
     public SchoolSection(int schoolYear, String grade, String name) {
+        this(schoolYear, grade, name, null);
+    }
+
+    public SchoolSection(int schoolYear, String grade, String name, String period) {
         if (schoolYear < 1000 || schoolYear > 9999) {
             throw new IllegalArgumentException(
                     "El año escolar debe tener cuatro dígitos."
@@ -43,6 +50,7 @@ public class SchoolSection {
         }
 
         this.schoolYear = schoolYear;
+        this.period = period == null ? Integer.toString(schoolYear) : validateText(period, "El periodo", 32);
         this.grade = validateText(grade, "El grado", 60);
         this.name = validateText(name, "El nombre de la sección", 30);
         this.gradeKey = this.grade.toLowerCase(Locale.ROOT);
@@ -71,6 +79,10 @@ public class SchoolSection {
 
     public int getSchoolYear() {
         return schoolYear;
+    }
+
+    public String getPeriod() {
+        return period;
     }
 
     public String getGrade() {

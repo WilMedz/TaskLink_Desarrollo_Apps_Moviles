@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TeacherTaskSubmissionsAccessTest {
 
     private static final String TEACHER = "review-teacher";
+    private static final String ADMIN = "review-admin";
     private static final String OTHER_TEACHER = "review-other-teacher";
     private static final String STUDENT = "review-student";
     private static final byte[] PDF = "%PDF-1.7 test submission".getBytes(StandardCharsets.US_ASCII);
@@ -54,6 +56,7 @@ class TeacherTaskSubmissionsAccessTest {
     @BeforeEach
     void submitAttachment() throws Exception {
         var teacher = accounts.save(new UserAccount(TEACHER, AccountRole.DOCENTE));
+        accounts.save(new UserAccount(ADMIN, AccountRole.ADMIN));
         accounts.save(new UserAccount(OTHER_TEACHER, AccountRole.DOCENTE));
         var student = new UserAccount(STUDENT, AccountRole.ESTUDIANTE);
         student.setDisplayName("Lucía Torres");
@@ -110,7 +113,7 @@ class TeacherTaskSubmissionsAccessTest {
         mvc.perform(put(reviewGrade).with(account(TEACHER, true))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"grade":18,"feedback":"Explicaste bien las etapas."}
+                                {"grade":18,"feedback":"Explicaste bien las etapas.","reason":"Se revisó el PDF"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.grade").value(18));
@@ -150,6 +153,52 @@ class TeacherTaskSubmissionsAccessTest {
         mvc.perform(get(studentTask + "/submission").with(account(STUDENT, true)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.grade").doesNotExist());
+    }
+
+    @Test
+    void gradeChangesRequireReasonAndAuditWhileDeletionPreservesTheSubmission() throws Exception {
+        mvc.perform(put(reviewGrade).with(account(TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"grade\":15}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(reviewGrade).with(account(TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"grade\":18,\"reason\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/student/grades").with(account(STUDENT, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].grade").value(15));
+        mvc.perform(get("/api/admin/audit-logs").with(account(ADMIN, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        mvc.perform(put(reviewGrade).with(account(TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"grade":18,"reason":"Revisión de la rúbrica"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(delete(reviewGrade).with(account(TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(reviewGrade).with(account(OTHER_TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Revisión\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(reviewGrade).with(account(TEACHER, true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Reevaluación pendiente\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(studentTask + "/submission").with(account(STUDENT, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").doesNotExist())
+                .andExpect(jsonPath("$.attachmentName").value("esquema.pdf"));
+        mvc.perform(get("/api/admin/audit-logs?size=1").with(account(ADMIN, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].action").value("ELIMINAR"))
+                .andExpect(jsonPath("$.items[0].actorUid").value(TEACHER))
+                .andExpect(jsonPath("$.items[0].entityType").value("TASK_SUBMISSION"));
+        mvc.perform(get("/api/admin/audit-logs?page=1&size=1").with(account(ADMIN, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].reason").value("Revisión de la rúbrica"));
     }
 
     private static RequestPostProcessor account(String uid, boolean verified) {

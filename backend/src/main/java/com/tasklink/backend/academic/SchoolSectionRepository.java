@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SchoolSectionRepository
         extends JpaRepository<SchoolSection, Long> {
-    Optional<SchoolSection> findBySchoolYearAndGradeKeyAndNameKey(
-            int schoolYear, String gradeKey, String nameKey
+    Optional<SchoolSection> findBySchoolYearAndPeriodAndGradeKeyAndNameKey(
+            int schoolYear, String period, String gradeKey, String nameKey
     );
 }

@@ -93,4 +93,9 @@ public class TaskSubmission {
         this.grade = grade;
         this.feedback = feedback;
     }
+
+    void clearGrade() {
+        grade = null;
+        feedback = null;
+    }
 }

@@ -26,7 +26,8 @@ public class TeacherAssignmentsController {
                         assignment.getSection().getId(),
                         assignment.getSection().getGrade(),
                         assignment.getSection().getName(),
-                        assignment.getSection().getSchoolYear()
+                        assignment.getSection().getSchoolYear(),
+                        assignment.getSection().getPeriod()
                 ))
                 .toList();
     }
@@ -38,6 +39,7 @@ public class TeacherAssignmentsController {
             Long sectionId,
             String grade,
             String sectionName,
-            int schoolYear
+            int schoolYear,
+            String period
     ) {}
 }

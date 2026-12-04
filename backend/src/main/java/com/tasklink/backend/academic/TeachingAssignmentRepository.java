@@ -1,7 +1,9 @@
 package com.tasklink.backend.academic;
 
 import com.tasklink.backend.account.UserAccount;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,6 +11,10 @@ import java.util.Optional;
 
 public interface TeachingAssignmentRepository
         extends JpaRepository<TeachingAssignment, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select assignment from TeachingAssignment assignment where assignment.id = :id")
+    Optional<TeachingAssignment> findByIdForScheduleUpdate(@Param("id") long id);
+
     @Query("""
         select assignment
         from TeachingAssignment assignment

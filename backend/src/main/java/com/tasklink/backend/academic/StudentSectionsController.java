@@ -22,10 +22,11 @@ public class StudentSectionsController {
                         section.getId(),
                         section.getSchoolYear(),
                         section.getGrade(),
-                        section.getName()
+                        section.getName(),
+                        section.getPeriod()
                 ))
                 .toList();
     }
 
-    public record SectionResponse(Long id, int schoolYear, String grade, String name) {}
+    public record SectionResponse(Long id, int schoolYear, String grade, String name, String period) {}
 }

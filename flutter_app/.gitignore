@@ -1,0 +1,10 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/app/google-services.json
+android/key.properties
+*.jks

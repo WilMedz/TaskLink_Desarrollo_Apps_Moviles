@@ -17,14 +17,19 @@ public class SchoolSectionService {
 
     @Transactional
     public SchoolSection create(int schoolYear, String grade, String name) {
-        return sections.saveAndFlush(new SchoolSection(schoolYear, grade, name));
+        return create(schoolYear, grade, name, null);
+    }
+
+    @Transactional
+    public SchoolSection create(int schoolYear, String grade, String name, String period) {
+        return sections.saveAndFlush(new SchoolSection(schoolYear, grade, name, period));
     }
 
     @Transactional(readOnly = true)
     public List<SchoolSection> list() {
         return sections.findAll(
                 Sort.by("schoolYear").descending()
-                        .and(Sort.by("gradeKey", "nameKey"))
+                        .and(Sort.by("gradeKey", "nameKey", "period"))
         );
     }
 }

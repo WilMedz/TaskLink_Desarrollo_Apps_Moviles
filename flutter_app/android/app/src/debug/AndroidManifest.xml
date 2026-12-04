@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Permite conectarse al backend local durante el desarrollo. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

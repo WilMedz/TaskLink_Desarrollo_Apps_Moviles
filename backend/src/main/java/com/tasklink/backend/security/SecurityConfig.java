@@ -55,6 +55,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/admin/sections").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/sections").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/teaching-assignments/*/schedule",
+                                "/api/student/schedule", "/api/teacher/schedule").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments/*/schedule")
+                                .authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/teaching-assignments/*/schedule/*")
+                                .authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/teaching-assignments/*/schedule/*")
+                                .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/teacher/assignments").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/student-enrollments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/sections").authenticated()
@@ -66,9 +74,36 @@ public class SecurityConfig {
                                 "/api/teacher/tasks/*/submissions/*/attachment"
                         ).authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/teacher/tasks/*/submissions/*/grade").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/teacher/tasks/*/submissions/*/grade").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/tasks").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/student/tasks/*/submissions").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/tasks/*/submission").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/guardian-links", "/api/admin/incidents",
+                                "/api/admin/audit-logs", "/api/admin/dashboard",
+                                "/api/tutor/students", "/api/tutor/notices", "/api/tutor/students/*/attendance",
+                                "/api/tutor/students/*/incidents", "/api/tutor/students/*/dashboard",
+                                "/api/student/attendance", "/api/student/grades", "/api/student/materials",
+                                "/api/student/materials/*/download",
+                                "/api/teacher/teaching-assignments/*/attendance",
+                                "/api/teacher/teaching-assignments/*/incidents",
+                                "/api/teacher/teaching-assignments/*/justifications",
+                                "/api/teacher/teaching-assignments/*/attendance/*/justification/evidence",
+                                "/api/teacher/teaching-assignments/*/materials",
+                                "/api/teacher/teaching-assignments/*/dashboard").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/admin/guardian-links",
+                                "/api/tutor/attendance/*/justification",
+                                "/api/teacher/teaching-assignments/*/guardian-notices",
+                                "/api/teacher/teaching-assignments/*/attendance",
+                                "/api/teacher/teaching-assignments/*/incidents",
+                                "/api/teacher/teaching-assignments/*/materials").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/tutor/notices/*/read",
+                                "/api/teacher/teaching-assignments/*/attendance/*",
+                                "/api/teacher/teaching-assignments/*/incidents/*",
+                                "/api/teacher/teaching-assignments/*/attendance/*/justification/approve").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/guardian-links/*",
+                                "/api/teacher/teaching-assignments/*/attendance/*",
+                                "/api/teacher/teaching-assignments/*/incidents/*",
+                                "/api/teacher/teaching-assignments/*/materials/*").authenticated()
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(resourceServer ->

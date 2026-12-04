@@ -28,7 +28,7 @@ public class SchoolSectionController {
     @ResponseStatus(HttpStatus.CREATED)
     public SectionResponse create(@RequestBody CreateSectionRequest request) {
         return SectionResponse.from(
-                service.create(request.schoolYear(), request.grade(), request.name())
+                service.create(request.schoolYear(), request.grade(), request.name(), request.period())
         );
     }
 
@@ -43,19 +43,20 @@ public class SchoolSectionController {
     public ProblemDetail sectionConflict() {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "No se pudo registrar la sección. Comprueba si ya existe para ese grado y año."
+                "No se pudo registrar la sección. Comprueba si ya existe para ese grado, año y periodo."
         );
     }
 
-    public record CreateSectionRequest(int schoolYear, String grade, String name) {}
+    public record CreateSectionRequest(int schoolYear, String grade, String name, String period) {}
 
-    public record SectionResponse(Long id, int schoolYear, String grade, String name) {
+    public record SectionResponse(Long id, int schoolYear, String grade, String name, String period) {
         private static SectionResponse from(SchoolSection section) {
             return new SectionResponse(
                     section.getId(),
                     section.getSchoolYear(),
                     section.getGrade(),
-                    section.getName()
+                    section.getName(),
+                    section.getPeriod()
             );
         }
     }

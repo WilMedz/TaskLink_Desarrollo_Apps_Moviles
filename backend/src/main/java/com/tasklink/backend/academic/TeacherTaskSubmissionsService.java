@@ -1,8 +1,12 @@
 package com.tasklink.backend.academic;
 
 import com.tasklink.backend.account.AccountRole;
-import com.tasklink.backend.account.UserAccountRepository;
+import com.tasklink.backend.account.UserAccount;
+import com.tasklink.backend.audit.AuditLog;
+import com.tasklink.backend.audit.AuditTrail;
+import com.tasklink.backend.security.AcademicAccess;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -12,21 +16,24 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class TeacherTaskSubmissionsService {
 
-    private final UserAccountRepository accounts;
+    private final AcademicAccess access;
     private final AcademicTaskRepository tasks;
     private final TaskSubmissionRepository submissions;
     private final TaskSubmissionAttachmentRepository attachments;
+    private final AuditTrail audit;
 
     public TeacherTaskSubmissionsService(
-            UserAccountRepository accounts,
+            AcademicAccess access,
             AcademicTaskRepository tasks,
             TaskSubmissionRepository submissions,
-            TaskSubmissionAttachmentRepository attachments
+            TaskSubmissionAttachmentRepository attachments,
+            AuditTrail audit
     ) {
-        this.accounts = accounts;
+        this.access = access;
         this.tasks = tasks;
         this.submissions = submissions;
         this.attachments = attachments;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -49,28 +56,40 @@ public class TeacherTaskSubmissionsService {
     }
 
     @Transactional
-    public Grade grade(Jwt jwt, long taskId, long submissionId, int grade, String feedback) {
-        requireOwnedTask(jwt, taskId);
+    public Grade grade(Jwt jwt, long taskId, long submissionId, int grade, String feedback, String reason) {
+        UserAccount teacher = requireOwnedTask(jwt, taskId);
         TaskSubmission submission = submissions.findByIdAndTask_Id(submissionId, taskId)
                 .orElseThrow(TeacherTaskSubmissionsService::submissionNotFound);
         String cleanFeedback = feedback == null ? "" : feedback.strip();
+        Integer previous = submission.getGrade();
+        if (previous != null) {
+            if (previous == grade && Objects.equals(Objects.toString(submission.getFeedback(), ""), cleanFeedback)) {
+                return new Grade(grade, cleanFeedback);
+            }
+            audit.record(teacher, AuditLog.Action.EDITAR, AuditLog.EntityType.TASK_SUBMISSION, submissionId, reason);
+        }
         submission.grade(grade, cleanFeedback);
         return new Grade(grade, cleanFeedback);
     }
 
-    private void requireOwnedTask(Jwt jwt, long taskId) {
-        boolean verified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
-        String uid = jwt.getSubject();
-        if (!verified || accounts.findById(uid)
-                .filter(account -> account.isActive() && account.getRole() == AccountRole.DOCENTE)
-                .isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "La revisión requiere una cuenta docente activa y verificada."
-            );
+    @Transactional
+    public void deleteGrade(Jwt jwt, long taskId, long submissionId, String reason) {
+        UserAccount teacher = requireOwnedTask(jwt, taskId);
+        TaskSubmission submission = submissions.findByIdAndTask_Id(submissionId, taskId)
+                .orElseThrow(TeacherTaskSubmissionsService::submissionNotFound);
+        AuditTrail.requireReason(reason);
+        if (submission.getGrade() != null) {
+            audit.record(teacher, AuditLog.Action.ELIMINAR, AuditLog.EntityType.TASK_SUBMISSION, submissionId, reason);
+            submission.clearGrade();
         }
-        if (!tasks.existsByIdAndStatusAndAssignment_Teacher_Uid(taskId, AcademicTask.Status.PUBLICADA, uid)) {
+    }
+
+    private UserAccount requireOwnedTask(Jwt jwt, long taskId) {
+        UserAccount teacher = access.requireRole(jwt, AccountRole.DOCENTE);
+        if (!tasks.existsByIdAndStatusAndAssignment_Teacher_Uid(taskId, AcademicTask.Status.PUBLICADA, teacher.getUid())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La tarea no está disponible.");
         }
+        return teacher;
     }
 
     private static ResponseStatusException submissionNotFound() {

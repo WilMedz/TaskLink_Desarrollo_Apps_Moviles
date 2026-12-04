@@ -49,6 +49,7 @@ class SchoolSectionsAccessTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.schoolYear").value(2026))
+                .andExpect(jsonPath("$.period").value("2026"))
                 .andExpect(jsonPath("$.grade").value(GRADO))
                 .andExpect(jsonPath("$.name").value("A"));
 
@@ -74,6 +75,19 @@ class SchoolSectionsAccessTest {
         mvc.perform(createSection(2027, GRADO, "A").with(account(ADMIN)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.schoolYear").value(2027));
+    }
+
+    @Test
+    void adminCanCreateTheSameSectionInDistinctPeriodsOfTheSameYear() throws Exception {
+        for (String period : new String[] {"2026-1", "2026-2"}) {
+            mvc.perform(post(URL).with(account(ADMIN))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"schoolYear":2026,"grade":"%s","name":"A","period":"%s"}
+                                    """.formatted(GRADO, period)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.period").value(period));
+        }
     }
 
     @Test

@@ -9,6 +9,19 @@ public interface AcademicTaskRepository extends JpaRepository<AcademicTask, Long
 
     boolean existsByAssignmentAndTitle(TeachingAssignment assignment, String title);
 
+    long countByStatus(AcademicTask.Status status);
+
+    long countByAssignment_IdAndStatus(long assignmentId, AcademicTask.Status status);
+
+    @Query("""
+            select count(task) from AcademicTask task
+            where task.status = :status and exists (
+                select 1 from StudentEnrollment enrollment
+                where enrollment.student.uid = :studentUid and enrollment.section = task.assignment.section
+            )
+            """)
+    long countForEnrolledStudent(String studentUid, AcademicTask.Status status);
+
     boolean existsByIdAndStatusAndAssignment_Teacher_Uid(
             Long taskId, AcademicTask.Status status, String teacherUid
     );

@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 public interface UserAccountRepository
         extends JpaRepository<UserAccount, String> {
 
+    long countByRoleAndActiveTrue(AccountRole role);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from UserAccount account where account.uid = :uid")
     Optional<UserAccount> findByUidForUpdate(

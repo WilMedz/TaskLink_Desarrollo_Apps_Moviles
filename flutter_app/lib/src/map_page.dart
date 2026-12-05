@@ -15,24 +15,30 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
   static const _platform = MethodChannel('pe.tasklink.mobile/maps');
-  static const _center = LatLng(-12.046374, -77.042793);
-  static final _places = {
-    const Marker(
-      markerId: MarkerId('aula'),
-      position: _center,
-      infoWindow: InfoWindow(title: 'Aula 301 · Sede central'),
-    ),
-    const Marker(
-      markerId: MarkerId('laboratorio'),
-      position: LatLng(-12.047500, -77.043500),
-      infoWindow: InfoWindow(title: 'Laboratorio de Sistemas'),
-    ),
-    const Marker(
-      markerId: MarkerId('biblioteca'),
-      position: LatLng(-12.045200, -77.041800),
-      infoWindow: InfoWindow(title: 'Biblioteca Central'),
-    ),
-  };
+  static const _defaultCenter = LatLng(-12.046374, -77.042793);
+  static const _schoolName = String.fromEnvironment(
+    'TASKLINK_SCHOOL_NAME',
+    defaultValue: 'Institución Educativa Rey Josías',
+  );
+  static final _schoolLocation = _configuredLocation();
+
+  static LatLng? _configuredLocation() {
+    final latitude = double.tryParse(
+      const String.fromEnvironment('TASKLINK_SCHOOL_LATITUDE'),
+    );
+    final longitude = double.tryParse(
+      const String.fromEnvironment('TASKLINK_SCHOOL_LONGITUDE'),
+    );
+    if (latitude == null ||
+        longitude == null ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      return null;
+    }
+    return LatLng(latitude, longitude);
+  }
 
   final _preferences = SharedPreferencesAsync();
   StreamSubscription<Position>? _location;
@@ -237,16 +243,25 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
           ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-          child: Text('Ubicaciones de demostración'),
+          child: Text(
+            'La sede se muestra cuando tiene coordenadas configuradas.',
+          ),
         ),
         Expanded(
           child: GoogleMap(
-            initialCameraPosition: const CameraPosition(
-              target: _center,
+            initialCameraPosition: CameraPosition(
+              target: _schoolLocation ?? _defaultCenter,
               zoom: 15,
             ),
             onMapCreated: (controller) => _controller = controller,
-            markers: _places,
+            markers: {
+              if (_schoolLocation case final location?)
+                Marker(
+                  markerId: const MarkerId('school'),
+                  position: location,
+                  infoWindow: const InfoWindow(title: _schoolName),
+                ),
+            },
             myLocationEnabled: _consent && _granted && _foreground,
             myLocationButtonEnabled: false,
           ),

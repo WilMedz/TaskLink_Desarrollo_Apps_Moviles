@@ -47,7 +47,22 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'TaskLink',
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF164BBD)),
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF164BBD))
+          .copyWith(
+            primary: const Color(0xFF164BBD),
+            onPrimary: Colors.white,
+            secondary: const Color(0xFF142B53),
+            onSecondary: Colors.white,
+            surface: Colors.white,
+          ),
+      scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        border: OutlineInputBorder(),
+      ),
+    ),
     debugShowCheckedModeBanner: false,
     home: FutureBuilder<TaskLinkApi>(
       future: _startup,

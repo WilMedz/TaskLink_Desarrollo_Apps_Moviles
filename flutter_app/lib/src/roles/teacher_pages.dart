@@ -2,14 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../local/academic_repository.dart';
+import '../models.dart';
 import '../tasklink_api.dart';
+import 'student_pages.dart' show CacheStatusCard;
 
 String _assignmentPath(Json assignment) =>
     'teacher/teaching-assignments/${assignment['assignmentId']}';
 
 class TeacherSection extends StatefulWidget {
-  const TeacherSection(this.api, this.builder, {super.key});
+  const TeacherSection(this.api, this.profile, this.builder, {super.key});
   final AcademicApi api;
+  final AccessProfile profile;
   final Widget Function(Json, String) builder;
 
   @override
@@ -21,11 +25,22 @@ class _TeacherSectionState extends State<TeacherSection> {
 
   @override
   Widget build(BuildContext context) => DataPanel(
-    () => widget.api.list('teacher/assignments'),
-    (context, assignments, reload) {
-      if (assignments.isEmpty) {
-        return const PageBody([
-          EmptyPanel('Todavía no tienes cursos asignados.'),
+    AcademicRepository(
+      api: widget.api,
+      profile: widget.profile,
+    ).loadTeachingAssignments,
+    (context, result, reload) {
+      final assignments = result.items;
+      if (result.fromCache || assignments.isEmpty) {
+        return PageBody([
+          CacheStatusCard(result, onRefresh: reload),
+          if (assignments.isEmpty)
+            const EmptyPanel('Todavía no tienes cursos asignados.'),
+          for (final assignment in assignments)
+            RecordCard(
+              assignmentName(assignment),
+              lines: ['Periodo: ${label(assignment, 'period')}'],
+            ),
         ]);
       }
       final selected =
@@ -67,12 +82,14 @@ class _TeacherSectionState extends State<TeacherSection> {
 }
 
 class TeacherHome extends StatelessWidget {
-  const TeacherHome(this.api, {super.key});
+  const TeacherHome(this.api, this.profile, {super.key});
   final AcademicApi api;
+  final AccessProfile profile;
 
   @override
   Widget build(BuildContext context) => TeacherSection(
     api,
+    profile,
     (assignment, path) => DataPanel(
       () => (
         api.get('$path/dashboard'),
@@ -158,12 +175,14 @@ RecordCard _evidenceCard(
 }
 
 class TeacherCourses extends StatelessWidget {
-  const TeacherCourses(this.api, {super.key});
+  const TeacherCourses(this.api, this.profile, {super.key});
   final AcademicApi api;
+  final AccessProfile profile;
 
   @override
   Widget build(BuildContext context) => TeacherSection(
     api,
+    profile,
     (assignment, path) => Builder(
       builder: (context) => PageBody([
         ListTile(
@@ -445,12 +464,13 @@ const _attendanceOptions = [
 ];
 
 class TeacherAttendance extends StatelessWidget {
-  const TeacherAttendance(this.api, {super.key});
+  const TeacherAttendance(this.api, this.profile, {super.key});
   final AcademicApi api;
+  final AccessProfile profile;
 
   @override
   Widget build(BuildContext context) =>
-      TeacherSection(api, (_, path) => _DailyAttendance(api, path));
+      TeacherSection(api, profile, (_, path) => _DailyAttendance(api, path));
 }
 
 class _DailyAttendance extends StatefulWidget {

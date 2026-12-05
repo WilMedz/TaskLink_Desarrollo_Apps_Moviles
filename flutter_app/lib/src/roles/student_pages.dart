@@ -100,7 +100,9 @@ class StudentHome extends StatelessWidget {
           ],
 
           if (data.partial)
-            const EmptyPanel('Las tareas, notas y avisos requieren conexión.'),
+            const EmptyPanel(
+              'Las notas y avisos requieren conexión. Abre Tareas para consultar las actividades guardadas.',
+            ),
         ], refresh: reload);
       });
 }
@@ -299,6 +301,24 @@ class StudentMaterial extends StatelessWidget {
             ],
           ),
       ],
+    ], refresh: reload),
+  );
+}
+
+class OfficialSchedule extends StatelessWidget {
+  const OfficialSchedule(this.api, this.profile, {super.key});
+
+  final AcademicApi api;
+  final AccessProfile profile;
+
+  @override
+  Widget build(BuildContext context) => DataPanel(
+    AcademicRepository(api: api, profile: profile).loadSchedule,
+    (context, result, reload) => PageBody([
+      CacheStatusCard(result, onRefresh: reload),
+      if (result.items.isEmpty)
+        const EmptyPanel('Todavía no tienes clases programadas.'),
+      ...result.items.map(scheduleCard),
     ], refresh: reload),
   );
 }

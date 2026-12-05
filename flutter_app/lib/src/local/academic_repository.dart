@@ -31,25 +31,33 @@ class AcademicRepository {
   final LocalDatabase _db = LocalDatabase.instance;
 
   Future<LocalAcademicResult> loadSchedule() {
-    return _load('student/schedule');
+    return switch (profile.role) {
+      AppRole.teacher => _load('teacher/schedule', AppRole.teacher),
+      _ => _load('student/schedule', AppRole.student),
+    };
   }
 
   Future<LocalAcademicResult> loadCourses() {
-    return _load('student/assignments');
+    return _load('student/assignments', AppRole.student);
+  }
+
+  Future<LocalAcademicResult> loadTeachingAssignments() {
+    return _load('teacher/assignments', AppRole.teacher);
   }
 
   Future<LocalAcademicResult> loadTasks() {
-    return _load('student/tasks');
+    return _load('student/tasks', AppRole.student);
   }
 
-  Future<LocalAcademicResult> _load(String path) async {
-    if (profile.role != AppRole.student) {
+  Future<LocalAcademicResult> _load(String path, AppRole role) async {
+    if (profile.role != role) {
       throw const TaskLinkException(
-        'Esta consulta corresponde al estudiante.',
+        'Tu rol no tiene acceso a esta consulta.',
         statusCode: 403,
       );
     }
 
+    final revision = _db.cacheRevision;
     List<Json> items;
 
     try {
@@ -74,7 +82,8 @@ class AcademicRepository {
         () => _db.read(uid: profile.uid, role: profile.role.apiName, key: path),
       );
 
-      if (cached == null ||
+      if (_db.cacheRevision != revision ||
+          cached == null ||
           DateTime.now().difference(cached.updatedAt) >= _maxCacheAge) {
         rethrow;
       }
@@ -93,8 +102,9 @@ class AcademicRepository {
         role: profile.role.apiName,
         key: path,
         data: items,
+        expectedRevision: revision,
       );
-      return true;
+      return _db.cacheRevision == revision;
     });
 
     return LocalAcademicResult(

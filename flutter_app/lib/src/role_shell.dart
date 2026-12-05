@@ -134,12 +134,25 @@ class _RoleShellState extends State<RoleShell> {
           ),
         ],
         AppRole.teacher => <_Tab>[
-          ('Inicio', Icons.home_outlined, () => TeacherHome(api)),
-          ('Mis Cursos', Icons.menu_book_outlined, () => TeacherCourses(api)),
+          (
+            'Inicio',
+            Icons.home_outlined,
+            () => TeacherHome(api, widget.profile),
+          ),
+          (
+            'Mis Cursos',
+            Icons.menu_book_outlined,
+            () => TeacherCourses(api, widget.profile),
+          ),
           (
             'Asistencia',
             Icons.fact_check_outlined,
-            () => TeacherAttendance(api),
+            () => TeacherAttendance(api, widget.profile),
+          ),
+          (
+            'Horario',
+            Icons.calendar_today_outlined,
+            () => OfficialSchedule(api, widget.profile),
           ),
         ],
         AppRole.tutor => <_Tab>[

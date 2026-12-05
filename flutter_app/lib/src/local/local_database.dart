@@ -16,6 +16,9 @@ class LocalDatabase {
   static final LocalDatabase instance = LocalDatabase._();
 
   Future<Database>? _database;
+  int _cacheRevision = 0;
+
+  int get cacheRevision => _cacheRevision;
 
   Future<Database> get database => _database ??= _openDatabase().onError((
     Object error,
@@ -57,8 +60,10 @@ class LocalDatabase {
     required String role,
     required String key,
     required Object? data,
+    int? expectedRevision,
   }) async {
     final db = await database;
+    if (expectedRevision != null && expectedRevision != _cacheRevision) return;
 
     await db.insert('academic_cache', {
       'user_uid': uid,
@@ -100,12 +105,14 @@ class LocalDatabase {
   }
 
   Future<void> clearUser(String uid) async {
+    _cacheRevision++;
     final db = await database;
 
     await db.delete('academic_cache', where: 'user_uid = ?', whereArgs: [uid]);
   }
 
   Future<void> clearAll() async {
+    _cacheRevision++;
     final db = await database;
 
     await db.delete('academic_cache');

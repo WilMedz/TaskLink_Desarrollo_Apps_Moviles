@@ -67,3 +67,29 @@ registrarlos para el paquete `pe.tasklink.mobile` según los proveedores Firebas
 que utilice la app. Tras la autorización, generar el APK y el AAB release con
 la URL HTTPS definitiva. Verificar la firma e instalar el APK en un dispositivo
 de prueba para comprobar los flujos sin USB.
+
+## Recorridos para la sustentación
+
+| Rol | Recorrido de validación |
+| --- | --- |
+| Administrador | Revisar indicadores, gestionar usuarios, abrir catálogos, crear una asignación y revisar auditoría. |
+| Docente | Abrir cursos y horario, publicar una tarea, evaluar una entrega, registrar asistencia y revisar una justificación. |
+| Estudiante | Consultar el horario y los cursos, filtrar tareas, entregar una tarea, abrir el detalle y descargar un material. |
+| Tutor | Seleccionar un estudiante vinculado, abrir un aviso, confirmar lectura y adjuntar evidencia para una falta. |
+
+En el dispositivo, repetir la consulta después de perder la red y comprobar la
+fecha de sincronización. Probar una sesión distinta, los permisos Android y
+notificaciones FCM en primer plano, segundo plano y con la app cerrada. Para
+verificar integridad de archivos, comparar el hash del archivo descargado con
+el original de prueba. Usar datos ficticios en la sustentación.
+
+## Alternativa cartográfica
+
+OpenStreetMap con flutter_map es compatible con una consulta interactiva de
+la sede sin clave de Google. El servidor raster público exige atribución
+visible, identificación de la aplicación y respeto de las cabeceras de caché.
+El servicio público tiene capacidad limitada y prohíbe la descarga masiva o la
+precarga para mapas offline. Para uso institucional debe evaluarse el volumen
+esperado y el proveedor de teselas antes de cambiar la implementación.
+[Política oficial de teselas](https://operations.osmfoundation.org/policies/tiles/).
+[Integración de OpenStreetMap en flutter_map](https://docs.fleaflet.dev/tile-servers/using-openstreetmap-direct).

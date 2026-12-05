@@ -110,21 +110,27 @@ class PageBody extends StatelessWidget {
   final VoidCallback? refresh;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-    children: [
-      if (refresh != null)
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton.icon(
-            onPressed: refresh,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualizar'),
+  Widget build(BuildContext context) {
+    final onRefresh = refresh;
+    final content = ListView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+      children: [
+        if (onRefresh != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Actualizar'),
+            ),
           ),
-        ),
-      ...children,
-    ],
-  );
+        ...children,
+      ],
+    );
+    if (onRefresh == null) return content;
+    return RefreshIndicator(onRefresh: () async => onRefresh(), child: content);
+  }
 }
 
 class EmptyPanel extends StatelessWidget {

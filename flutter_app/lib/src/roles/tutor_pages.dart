@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../design_system/app_theme.dart';
+import '../design_system/components.dart';
 
 class ChildPanel extends StatefulWidget {
   const ChildPanel(this.api, this.builder, {super.key});
@@ -31,12 +33,17 @@ class _ChildPanelState extends State<ChildPanel> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: children.length == 1
-              ? ListTile(title: Text(accountName(child)))
+              ? RecordCard(
+                  accountName(child),
+                  icon: Icons.school_outlined,
+                  lines: const ['Estudiante vinculado'],
+                )
               : DropdownButtonFormField<String>(
                   initialValue: child['studentUid'] as String,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Selecciona a tu hijo',
+                    labelText: 'Estudiante vinculado',
+                    prefixIcon: Icon(Icons.school_outlined),
                   ),
                   items: [
                     for (final row in children)
@@ -74,22 +81,65 @@ class TutorDashboard extends StatelessWidget {
             (context, data, reload) {
               final progress = object(data['progresoEntregas']);
               return PageBody([
-                RecordCard(
-                  'Asistencia y convivencia',
-                  lines: [
-                    'Tardanzas: ${label(data, 'tardanzas')}',
-                    'Faltas: ${label(data, 'faltas')} · Justificadas: ${label(data, 'justificadas')}',
-                    'Incidencias: ${label(data, 'incidencias')}',
-                  ],
+                const WorkspaceHeader(
+                  'Seguimiento académico',
+                  icon: Icons.family_restroom_outlined,
                 ),
-                RecordCard(
-                  'Notas y progreso',
-                  lines: [
-                    'Promedio: ${label(data, 'promedio', 'Pendiente')}',
-                    'Entregas calificadas: ${label(data, 'entregasCalificadas')}',
-                    'Tareas entregadas: ${label(progress, 'tareasEntregadas')} de ${label(progress, 'tareasPublicadas')}',
-                    'Pendientes: ${label(progress, 'tareasPendientes')}',
-                  ],
+                const SectionHeading('Asistencia y convivencia'),
+                MetricGrid([
+                  (
+                    'Tardanzas',
+                    label(data, 'tardanzas'),
+                    Icons.schedule_outlined,
+                  ),
+                  ('Faltas', label(data, 'faltas'), Icons.event_busy_outlined),
+                  (
+                    'Justificadas',
+                    label(data, 'justificadas'),
+                    Icons.verified_outlined,
+                  ),
+                  (
+                    'Incidencias',
+                    label(data, 'incidencias'),
+                    Icons.flag_outlined,
+                  ),
+                ]),
+                const SectionHeading('Calificaciones y tareas'),
+                MetricGrid([
+                  (
+                    'Promedio',
+                    label(data, 'promedio', 'Pendiente'),
+                    Icons.insights_outlined,
+                  ),
+                  (
+                    'Calificadas',
+                    label(data, 'entregasCalificadas'),
+                    Icons.grading_outlined,
+                  ),
+                  (
+                    'Tareas entregadas',
+                    '${label(progress, 'tareasEntregadas')} / ${label(progress, 'tareasPublicadas')}',
+                    Icons.assignment_turned_in_outlined,
+                  ),
+                  (
+                    'Pendientes',
+                    label(progress, 'tareasPendientes'),
+                    Icons.pending_actions_outlined,
+                  ),
+                ]),
+                ActionRow(
+                  'Avisos del docente',
+                  icon: Icons.notifications_outlined,
+                  onTap: () => openScreen(context, 'Avisos', TutorNotices(api)),
+                ),
+                ActionRow(
+                  'Justificaciones',
+                  icon: Icons.description_outlined,
+                  onTap: () => openScreen(
+                    context,
+                    'Justificaciones',
+                    TutorJustifications(api),
+                  ),
                 ),
               ], refresh: reload);
             },
@@ -116,6 +166,11 @@ class TutorNotices extends StatelessWidget {
         (items, refresh) => items.map(
           (row) => RecordCard(
             childNames[row['studentUid']] ?? 'Estudiante vinculado',
+            icon: Icons.mail_outline,
+            status: StatusLabel(
+              row['readAt'] == null ? 'Pendiente de lectura' : 'Leído',
+              color: row['readAt'] == null ? AppColors.blue : AppColors.green,
+            ),
             lines: [
               label(row, 'message'),
               localTimestamp(row['sentAt']),
@@ -142,7 +197,7 @@ class TutorNotices extends StatelessWidget {
               label(row, 'title'),
               lines: [label(row, 'message'), localTimestamp(row['createdAt'])],
             ),
-          const ListTile(title: Text('Avisos del docente')),
+          const SectionHeading('Avisos del docente'),
         ],
       );
     },
@@ -177,6 +232,17 @@ class TutorJustifications extends StatelessWidget {
                 .map(
                   (row) => RecordCard(
                     label(row, 'courseName'),
+                    icon: Icons.description_outlined,
+                    status: StatusLabel(
+                      row['status'] == 'JUSTIFICADA'
+                          ? 'Justificada'
+                          : row['justificationSubmittedAt'] != null
+                          ? 'Evidencia enviada'
+                          : 'Falta sin justificar',
+                      color: row['status'] == 'JUSTIFICADA'
+                          ? AppColors.green
+                          : AppColors.amber,
+                    ),
                     lines: [
                       '${label(row, 'date')} · ${label(row, 'status')}',
                       if (row['justificationSubmittedAt'] != null)

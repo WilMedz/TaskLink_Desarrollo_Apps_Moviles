@@ -165,6 +165,28 @@ class AcademicContractsAccessTest {
     }
 
     @Test
+    void attendanceFiltersBeforePaginatingAndKeepsStudentScope() throws Exception {
+        link(GUARDIAN);
+        attendance("TARDANZA", DATE);
+        attendance("FALTA", DATE.plusDays(1));
+        attendance("PRESENTE", DATE.plusDays(2));
+
+        mvc.perform(get("/api/student/attendance").param("status", "TARDANZA")
+                        .param("size", "1").with(account(STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("TARDANZA"));
+        mvc.perform(get(CHILD + "/attendance").param("status", "FALTA,JUSTIFICADA")
+                        .param("size", "1").with(account(GUARDIAN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("FALTA"));
+        mvc.perform(get(CHILD + "/attendance").param("status", "FALTA")
+                        .with(account(OUTSIDE_GUARDIAN)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void linkedTutorSuppliesEvidenceAndOnlyAssignedTeacherApprovesIt() throws Exception {
         long link = link(GUARDIAN);
         long id = attendance("FALTA", DATE);

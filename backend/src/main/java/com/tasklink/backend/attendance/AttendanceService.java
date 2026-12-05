@@ -59,15 +59,15 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public ApiPage<Entry> listForStudent(Jwt jwt, int page, int size) {
+    public ApiPage<Entry> listForStudent(Jwt jwt, List<AttendanceRecord.Status> status, int page, int size) {
         access.requireRole(jwt, AccountRole.ESTUDIANTE);
-        return listForUid(jwt.getSubject(), page, size);
+        return listForUid(jwt.getSubject(), status, page, size);
     }
 
     @Transactional(readOnly = true)
-    public ApiPage<Entry> listForGuardian(Jwt jwt, String studentUid, int page, int size) {
+    public ApiPage<Entry> listForGuardian(Jwt jwt, String studentUid, List<AttendanceRecord.Status> status, int page, int size) {
         access.linkedStudent(jwt, studentUid);
-        return listForUid(studentUid, page, size);
+        return listForUid(studentUid, status, page, size);
     }
 
     @Transactional
@@ -143,8 +143,12 @@ public class AttendanceService {
         return justification(justification);
     }
 
-    private ApiPage<Entry> listForUid(String uid, int page, int size) {
-        return ApiPage.from(records.findByStudent_UidOrderByDateDescIdDesc(uid, ApiPage.request(page, size))
+    private ApiPage<Entry> listForUid(String uid, List<AttendanceRecord.Status> status, int page, int size) {
+        var request = ApiPage.request(page, size);
+        var result = status == null || status.isEmpty()
+                ? records.findByStudent_UidOrderByDateDescIdDesc(uid, request)
+                : records.findByStudent_UidAndStatusInOrderByDateDescIdDesc(uid, status, request);
+        return ApiPage.from(result
                 .map(AttendanceService::entry));
     }
 

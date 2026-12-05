@@ -1,0 +1,7 @@
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/tasklink_brand_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_tasklink_foreground</item>
+        <item name="android:windowBackground">@color/tasklink_brand_background</item>
+    </style>
+</resources>

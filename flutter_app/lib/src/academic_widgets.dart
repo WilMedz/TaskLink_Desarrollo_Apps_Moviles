@@ -7,10 +7,13 @@ import 'academic_api.dart';
 import 'auth_session.dart';
 import 'tasklink_api.dart';
 
+import 'design_system/app_theme.dart';
+import 'design_system/components.dart';
+
 class DataPanel<T> extends StatefulWidget {
   const DataPanel(this.load, this.builder, {super.key});
   final Future<T> Function() load;
-  final Widget Function(BuildContext, T, VoidCallback) builder;
+  final Widget Function(BuildContext, T, Future<void> Function()) builder;
 
   @override
   State<DataPanel<T>> createState() => _DataPanelState<T>();
@@ -21,42 +24,83 @@ class _DataPanelState<T> extends State<DataPanel<T>> {
 
   Future<T> _load() => Future.sync(widget.load);
 
-  void _reload() {
-    if (mounted) setState(() => _data = _load());
+  Future<void>? _refreshing;
+
+  Future<void> _reload() => _refreshing ??= _refresh();
+
+  Future<void> _refresh() async {
+    final request = _load();
+    if (mounted) {
+      setState(() {
+        _data = request;
+      });
+    }
+    try {
+      await request;
+    } on Object {
+      // The FutureBuilder renders the request error.
+    } finally {
+      _refreshing = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: _data,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      final error = snapshot.error;
-      if (error != null) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(authError(error)),
-                TextButton(onPressed: _reload, child: const Text('Reintentar')),
-              ],
-            ),
-          ),
+      final pending = snapshot.connectionState != ConnectionState.done;
+      if (pending && !snapshot.hasData) {
+        return const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Cargando datos'),
         );
       }
-      return widget.builder(context, snapshot.requireData, _reload);
+      if (!pending && snapshot.hasError) {
+        final error = snapshot.error!;
+        final denied = error is TaskLinkException && error.accessDenied;
+        return PageBody([
+          FeedbackPanel(
+            authError(error),
+            error: true,
+            icon: denied ? Icons.lock_outline : Icons.error_outline,
+            action: TextButton(
+              onPressed: _reload,
+              child: const Text('Reintentar'),
+            ),
+          ),
+        ]);
+      }
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: widget.builder(context, snapshot.requireData, _reload),
+          ),
+          if (pending)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(
+                semanticsLabel: 'Actualizando datos',
+              ),
+            ),
+        ],
+      );
     },
   );
 }
 
 class PagePanel extends StatefulWidget {
-  const PagePanel(this.load, this.items, {this.header = const [], super.key});
+  const PagePanel(
+    this.load,
+    this.items, {
+    this.header = const [],
+    this.searchText,
+    super.key,
+  });
   final Future<AcademicPage> Function(int) load;
   final Iterable<Widget> Function(List<Json>, VoidCallback) items;
   final List<Widget> header;
+  final String Function(Json)? searchText;
 
   @override
   State<PagePanel> createState() => _PagePanelState();
@@ -64,57 +108,121 @@ class PagePanel extends StatefulWidget {
 
 class _PagePanelState extends State<PagePanel> {
   int _page = 0;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) => DataPanel(
     key: ValueKey(_page),
     () => widget.load(_page),
-    (context, data, reload) => PageBody([
-      ...widget.header,
-      if (data.items.isEmpty) const EmptyPanel(),
-      ...widget.items(data.items, reload),
-      if (_page > 0 || data.totalPages > 1)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: _page > 0 ? () => setState(() => _page--) : null,
-              child: const Text('Anterior'),
+    (context, data, reload) {
+      final searchText = widget.searchText;
+      final visible = searchText == null || _query.isEmpty
+          ? data.items
+          : data.items
+                .where(
+                  (item) => searchText(item).toLowerCase().contains(_query),
+                )
+                .toList();
+      return PageBody([
+        ...widget.header,
+        if (searchText != null)
+          TextField(
+            decoration: const InputDecoration(
+              labelText: 'Buscar en esta página',
+              prefixIcon: Icon(Icons.search),
             ),
-            Text('Página ${_page + 1} de ${data.totalPages}'),
-            TextButton(
-              onPressed: _page + 1 < data.totalPages
-                  ? () => setState(() => _page++)
-                  : null,
-              child: const Text('Siguiente'),
+            onChanged: (value) =>
+                setState(() => _query = value.trim().toLowerCase()),
+          ),
+        if (visible.isEmpty)
+          EmptyPanel(
+            _query.isEmpty
+                ? 'Todavía no hay registros.'
+                : 'No hay coincidencias en esta página.',
+          ),
+        ...widget.items(visible, reload),
+        if (_page > 0 || data.totalPages > 1)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Página anterior',
+                    onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Text(
+                      data.totalPages == 0
+                          ? 'Sin páginas'
+                          : '${_page + 1} de ${data.totalPages}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Página siguiente',
+                    onPressed: _page + 1 < data.totalPages
+                        ? () => _goTo(_page + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-    ]),
+          ),
+      ], refresh: reload);
+    },
   );
+
+  void _goTo(int page) => setState(() {
+    _page = page;
+    _query = '';
+  });
 }
 
 class PageBody extends StatelessWidget {
   const PageBody(this.children, {this.refresh, super.key});
   final List<Widget> children;
-  final VoidCallback? refresh;
+  final Future<void> Function()? refresh;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-    children: [
-      if (refresh != null)
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton.icon(
-            onPressed: refresh,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualizar'),
+  Widget build(BuildContext context) {
+    final onRefresh = refresh;
+    final content = ListView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.xxl,
+      ),
+      children: [
+        if (onRefresh != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Actualizar'),
+            ),
           ),
-        ),
-      ...children,
-    ],
-  );
+        for (final child in children)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
+            child: child,
+          ),
+      ],
+    );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 920),
+        child: onRefresh == null
+            ? content
+            : RefreshIndicator(onRefresh: onRefresh, child: content),
+      ),
+    );
+  }
 }
 
 class EmptyPanel extends StatelessWidget {
@@ -122,10 +230,7 @@ class EmptyPanel extends StatelessWidget {
     : super(key: key);
   final String message;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 16),
-    child: Text(message),
-  );
+  Widget build(BuildContext context) => FeedbackPanel(message);
 }
 
 class RecordCard extends StatelessWidget {
@@ -134,25 +239,44 @@ class RecordCard extends StatelessWidget {
     this.lines = const [],
     this.actions = const [],
     this.color,
+    this.icon,
+    this.status,
     super.key,
   });
   final String title;
   final List<String> lines;
   final List<Widget> actions;
   final Color? color;
+  final IconData? icon;
+  final Widget? status;
 
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: color),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: color ?? AppColors.blue, size: 22),
+                const SizedBox(width: AppSpace.md),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
           ),
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: status!,
+            ),
           for (final line in lines.where((line) => line.isNotEmpty))
             Padding(padding: const EdgeInsets.only(top: 4), child: Text(line)),
           if (actions.isNotEmpty) Wrap(spacing: 8, children: actions),
@@ -167,7 +291,7 @@ void openScreen(BuildContext context, String title, Widget screen) {
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: screen,
+        body: SafeArea(top: false, child: screen),
       ),
     ),
   );
@@ -249,8 +373,8 @@ class InputField {
     this.max = 120,
     this.secret = false,
     this.date = false,
+    this.time = false,
     this.number = false,
-    this.enabled = true,
   });
   final String name;
   final String title;
@@ -260,8 +384,8 @@ class InputField {
   final bool required;
   final bool secret;
   final bool date;
+  final bool time;
   final bool number;
-  final bool enabled;
 }
 
 const reasonInput = InputField('reason', 'Motivo obligatorio', max: 1000);
@@ -276,12 +400,28 @@ Future<void> editRecord(
   bool attachmentRequired = false,
   String submit = 'Guardar',
 }) async {
-  final saved = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) =>
-        _RecordDialog(title, fields, save, attach, attachmentRequired, submit),
+  final form = _RecordDialog(
+    title,
+    fields,
+    save,
+    attach,
+    attachmentRequired,
+    submit,
   );
+  final saved = fields.length >= 4
+      ? await showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          isDismissible: false,
+          enableDrag: false,
+          builder: (_) => form,
+        )
+      : await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => form,
+        );
   if (saved == true && context.mounted) {
     reload?.call();
     feedback(context, 'Operación completada.');
@@ -352,6 +492,49 @@ class _RecordDialogState extends State<_RecordDialog> {
     }
   }
 
+  Future<void> _pickDate(InputField field) async {
+    final now = DateTime.now();
+    final current = DateTime.tryParse(_values[field.name]?.toString() ?? '');
+    final first = DateTime(1900);
+    final last = DateTime(2200);
+    final date = await showDatePicker(
+      context: context,
+      firstDate: first,
+      lastDate: last,
+      initialDate:
+          current != null && !current.isBefore(first) && !current.isAfter(last)
+          ? current
+          : now,
+    );
+    if (mounted && date != null) {
+      setState(() => _values[field.name] = dayIso(date));
+    }
+  }
+
+  Future<void> _pickTime(InputField field) async {
+    final parts = (_values[field.name]?.toString() ?? '').split(':');
+    final hour = parts.isEmpty ? null : int.tryParse(parts.first);
+    final minute = parts.length < 2 ? null : int.tryParse(parts[1]);
+    final time = await showTimePicker(
+      context: context,
+      initialTime:
+          hour != null &&
+              minute != null &&
+              hour >= 0 &&
+              hour < 24 &&
+              minute >= 0 &&
+              minute < 60
+          ? TimeOfDay(hour: hour, minute: minute)
+          : TimeOfDay.now(),
+    );
+    if (mounted && time != null) {
+      setState(
+        () => _values[field.name] =
+            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+      );
+    }
+  }
+
   Widget _input(InputField field) {
     if (field.options.isNotEmpty) {
       return DropdownButtonFormField<Object>(
@@ -368,18 +551,34 @@ class _RecordDialogState extends State<_RecordDialog> {
               ),
             )
             .toList(),
-        onChanged: _working || !field.enabled
-            ? null
-            : (value) => _values[field.name] = value,
+        onChanged: _working ? null : (value) => _values[field.name] = value,
         validator: (value) =>
             field.required && value == null ? 'Selecciona una opción.' : null,
       );
     }
     return TextFormField(
+      key: field.date || field.time
+          ? ValueKey((field.name, _values[field.name]))
+          : null,
       initialValue: _values[field.name]?.toString(),
-      enabled: !_working && field.enabled,
+      readOnly: field.date || field.time,
+      enabled: !_working,
       obscureText: field.secret,
-      decoration: InputDecoration(labelText: field.title),
+      onTap: _working
+          ? null
+          : field.date
+          ? () => _pickDate(field)
+          : field.time
+          ? () => _pickTime(field)
+          : null,
+      decoration: InputDecoration(
+        labelText: field.title,
+        suffixIcon: field.date
+            ? const Icon(Icons.calendar_today_outlined)
+            : field.time
+            ? const Icon(Icons.schedule_outlined)
+            : null,
+      ),
       keyboardType: field.number ? TextInputType.number : TextInputType.text,
       maxLength: field.max,
       onChanged: (value) => _values[field.name] = field.number
@@ -401,60 +600,120 @@ class _RecordDialogState extends State<_RecordDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_working,
-    child: AlertDialog(
-      title: Text(widget.title),
-      scrollable: true,
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final field in widget.fields) _input(field),
-            if (widget.attach)
-              Wrap(
-                children: [
-                  TextButton.icon(
-                    onPressed: _working ? null : () => _selectFile(false),
-                    icon: const Icon(Icons.attach_file),
-                    label: const Text('Archivo'),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final content = Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final field in widget.fields)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: _input(field),
+            ),
+          if (widget.attach) ...[
+            SectionHeading(
+              widget.attachmentRequired
+                  ? 'Archivo obligatorio'
+                  : 'Adjunto opcional',
+            ),
+            Wrap(
+              spacing: AppSpace.sm,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _working ? null : () => _selectFile(false),
+                  icon: const Icon(Icons.attach_file),
+                  label: const Text('Archivo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _working ? null : () => _selectFile(true),
+                  icon: const Icon(Icons.photo_outlined),
+                  label: const Text('Foto'),
+                ),
+              ],
+            ),
+            if (_file case final file?)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.md),
+                child: FeedbackPanel(
+                  file.name,
+                  icon: Icons.description_outlined,
+                  action: TextButton(
+                    onPressed: _working
+                        ? null
+                        : () => setState(() => _file = null),
+                    child: const Text('Quitar archivo'),
                   ),
-                  TextButton.icon(
-                    onPressed: _working ? null : () => _selectFile(true),
-                    icon: const Icon(Icons.photo),
-                    label: const Text('Foto'),
-                  ),
-                  if (_file != null && !widget.attachmentRequired)
-                    TextButton(
-                      onPressed: _working
-                          ? null
-                          : () => setState(() => _file = null),
-                      child: const Text('Quitar'),
-                    ),
-                ],
-              ),
-            if (_file != null) Text(_file!.name),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
           ],
-        ),
+          if (_error case final error?)
+            FeedbackPanel(error, error: true, icon: Icons.error_outline),
+          if (_working)
+            const LinearProgressIndicator(semanticsLabel: 'Guardando'),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _working ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _working ? null : _save,
-          child: Text(_working ? 'Enviando…' : widget.submit),
-        ),
-      ],
-    ),
-  );
+    );
+    final actions = [
+      TextButton(
+        onPressed: _working ? null : () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _working ? null : _save,
+        style: widget.submit == 'Eliminar'
+            ? FilledButton.styleFrom(
+                backgroundColor: AppColors.red,
+                foregroundColor: Colors.white,
+              )
+            : null,
+        child: Text(_working ? 'Enviando…' : widget.submit),
+      ),
+    ];
+    final title = Text(widget.title, style: theme.textTheme.titleLarge);
+    return PopScope(
+      canPop: !_working,
+      child: widget.fields.length < 4
+          ? AlertDialog(
+              insetPadding: const EdgeInsets.all(AppSpace.lg),
+              title: title,
+              scrollable: true,
+              content: content,
+              actions: actions,
+            )
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpace.xl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        title,
+                        const SizedBox(height: AppSpace.xl),
+                        content,
+                        const SizedBox(height: AppSpace.lg),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: AppSpace.sm,
+                          children: actions,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
 }
 
 Option option(Json row, String key, String name) => (row[key] as Object, name);

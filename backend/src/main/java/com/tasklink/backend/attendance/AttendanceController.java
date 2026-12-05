@@ -50,17 +50,19 @@ public class AttendanceController {
     @GetMapping("/api/student/attendance")
     public ApiPage<AttendanceService.Entry> listForStudent(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) List<AttendanceRecord.Status> status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size
     ) {
-        return attendance.listForStudent(jwt, page, size);
+        return attendance.listForStudent(jwt, status, page, size);
     }
 
     @GetMapping("/api/tutor/students/{studentUid}/attendance")
     public ApiPage<AttendanceService.Entry> listForGuardian(
             @AuthenticationPrincipal Jwt jwt, @PathVariable String studentUid,
+            @RequestParam(required = false) List<AttendanceRecord.Status> status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size
     ) {
-        return attendance.listForGuardian(jwt, studentUid, page, size);
+        return attendance.listForGuardian(jwt, studentUid, status, page, size);
     }
 
     @PutMapping(ATTENDANCE + "/{id}")

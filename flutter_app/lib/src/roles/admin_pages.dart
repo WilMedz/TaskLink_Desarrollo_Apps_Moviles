@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../design_system/app_theme.dart';
+import '../design_system/components.dart';
 import '../models.dart';
 import '../tasklink_api.dart';
 import 'student_pages.dart';
@@ -15,27 +17,56 @@ class AdminDashboard extends StatelessWidget {
   ) => DataPanel(() => api.get('admin/dashboard'), (context, data, reload) {
     final accounts = object(data['cuentasActivasPorRol']);
     return PageBody([
-      RecordCard(
-        'Cuentas activas',
-        lines: [
-          for (final role in AppRole.values)
-            '${role.label}: ${label(accounts, role.apiName, '0')}',
-        ],
+      const WorkspaceHeader(
+        'Administración',
+        subtitle: 'Institución Educativa Rey Josías',
+        icon: Icons.admin_panel_settings_outlined,
       ),
-      RecordCard(
-        'Organización académica',
-        lines: [
-          'Cursos: ${label(data, 'cursos')} · Secciones: ${label(data, 'secciones')}',
-          'Asignaciones: ${label(data, 'asignaciones')} · Matrículas: ${label(data, 'matriculas')}',
-        ],
+      const SectionHeading('Cuentas activas'),
+      MetricGrid([
+        for (final role in AppRole.values)
+          (role.label, label(accounts, role.apiName), Icons.people_outline),
+      ]),
+      const SectionHeading('Organización académica'),
+      MetricGrid([
+        ('Cursos', label(data, 'cursos'), Icons.menu_book_outlined),
+        ('Secciones', label(data, 'secciones'), Icons.groups_outlined),
+        (
+          'Asignaciones',
+          label(data, 'asignaciones'),
+          Icons.assignment_ind_outlined,
+        ),
+        ('Matrículas', label(data, 'matriculas'), Icons.how_to_reg_outlined),
+      ]),
+      const SectionHeading('Actividad académica'),
+      MetricGrid([
+        (
+          'Tareas publicadas',
+          label(data, 'tareasPublicadas'),
+          Icons.assignment_outlined,
+        ),
+        (
+          'Entregas registradas',
+          label(data, 'entregasRegistradas'),
+          Icons.upload_file_outlined,
+        ),
+        (
+          'Entregas calificadas',
+          label(data, 'entregasCalificadas'),
+          Icons.grading_outlined,
+        ),
+      ]),
+      const SectionHeading('Gestión'),
+      ActionRow(
+        'Usuarios',
+        icon: Icons.people_outline,
+        onTap: () => openScreen(context, 'Usuarios', AdminUsers(api)),
       ),
-      RecordCard(
-        'Actividad',
-        lines: [
-          'Tareas: ${label(data, 'tareasPublicadas')}',
-          'Entregas registradas: ${label(data, 'entregasRegistradas')}',
-          'Calificaciones: ${label(data, 'entregasCalificadas')}',
-        ],
+      ActionRow(
+        'Gestión académica',
+        icon: Icons.school_outlined,
+        onTap: () =>
+            openScreen(context, 'Gestión académica', AdminAcademic(api)),
       ),
       FilledButton.tonalIcon(
         onPressed: () => openScreen(
@@ -43,19 +74,16 @@ class AdminDashboard extends StatelessWidget {
           'Auditoría',
           PagePanel(
             (page) => api.page('admin/audit-logs', page),
-            (items, _) => items.map((row) {
-              final entity = row['entityUid'] == null
-                  ? '#${label(row, 'entityId')}'
-                  : 'UID ${label(row, 'entityUid')}';
-              return RecordCard(
-                '${label(row, 'action')} · ${label(row, 'entityType')} $entity',
+            (items, _) => items.map(
+              (row) => RecordCard(
+                '${label(row, 'action')} · ${label(row, 'entityType')} #${label(row, 'entityId')}',
                 lines: [
                   '${label(row, 'actorRole')} · ${label(row, 'actorUid')}',
                   localTimestamp(row['recordedAt']),
                   'Motivo: ${label(row, 'reason')}',
                 ],
-              );
-            }),
+              ),
+            ),
           ),
         ),
         icon: const Icon(Icons.receipt_long),
@@ -243,6 +271,8 @@ class AdminAcademic extends StatelessWidget {
   final AcademicApi api;
   @override
   Widget build(BuildContext context) => PageBody([
+    const WorkspaceHeader('Gestión académica', icon: Icons.school_outlined),
+    const SectionHeading('Catálogo académico'),
     _link(context, 'Cursos', Icons.menu_book, _Catalog(api, sections: false)),
     _link(
       context,
@@ -250,6 +280,7 @@ class AdminAcademic extends StatelessWidget {
       Icons.groups_outlined,
       _Catalog(api, sections: true),
     ),
+    const SectionHeading('Organización y matrícula'),
     _link(
       context,
       'Asignaciones y horarios',
@@ -270,13 +301,10 @@ class AdminAcademic extends StatelessWidget {
     String title,
     IconData icon,
     Widget page,
-  ) => Card(
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openScreen(context, title, page),
-    ),
+  ) => ActionRow(
+    title,
+    icon: icon,
+    onTap: () => openScreen(context, title, page),
   );
 }
 
@@ -336,12 +364,17 @@ class _Assignments extends StatelessWidget {
   final AcademicApi api;
   @override
   Widget build(BuildContext context) => DataPanel(
-    () => (
-      api.list('admin/teaching-assignments'),
-      api.accounts(AppRole.teacher),
-      api.list('admin/courses'),
-      api.list('admin/sections'),
-    ).wait,
+    () async {
+      final assignments = await api.list('admin/teaching-assignments');
+
+      final teachers = await api.accounts(AppRole.teacher);
+
+      final courses = await api.list('admin/courses');
+
+      final sections = await api.list('admin/sections');
+
+      return (assignments, teachers, courses, sections);
+    },
     (context, data, reload) => PageBody([
       FilledButton.icon(
         onPressed: data.$2.isEmpty || data.$3.isEmpty || data.$4.isEmpty
@@ -466,12 +499,14 @@ class _Schedule extends StatelessWidget {
         InputField(
           'startTime',
           'Hora de inicio · HH:MM',
+          time: true,
           initial: start.substring(0, 5),
           max: 5,
         ),
         InputField(
           'endTime',
           'Hora de término · HH:MM',
+          time: true,
           initial: end.substring(0, 5),
           max: 5,
         ),

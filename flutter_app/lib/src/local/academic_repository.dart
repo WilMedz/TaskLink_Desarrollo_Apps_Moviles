@@ -71,12 +71,7 @@ class AcademicRepository {
         rethrow;
       }
 
-      final connectionError =
-          error.statusCode == null &&
-          (error.message == 'No se pudo conectar con el servidor.' ||
-              error.message.startsWith('La operación tardó demasiado.'));
-
-      if (!connectionError) rethrow;
+      if (!error.connectionFailure) rethrow;
 
       final cached = await _tryStorage(
         () => _db.read(uid: profile.uid, role: profile.role.apiName, key: path),

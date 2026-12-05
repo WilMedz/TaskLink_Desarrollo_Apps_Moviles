@@ -9,10 +9,15 @@ import 'models.dart';
 typedef TokenProvider = Future<String?> Function(bool forceRefresh);
 
 class TaskLinkException implements Exception {
-  const TaskLinkException(this.message, {this.statusCode});
+  const TaskLinkException(
+    this.message, {
+    this.statusCode,
+    this.connectionFailure = false,
+  });
 
   final String message;
   final int? statusCode;
+  final bool connectionFailure;
 
   bool get accessDenied => statusCode == 401 || statusCode == 403;
 }
@@ -180,10 +185,14 @@ class TaskLinkApi {
       };
       throw TaskLinkException(message, statusCode: response.statusCode);
     } on http.ClientException {
-      throw const TaskLinkException('No se pudo conectar con el servidor.');
+      throw const TaskLinkException(
+        'No pudimos conectar con el servidor de TaskLink. Revisa tu conexión e inténtalo de nuevo.',
+        connectionFailure: true,
+      );
     } on TimeoutException {
       throw const TaskLinkException(
-        'La operación tardó demasiado. Actualiza la pantalla antes de reintentar.',
+        'El servidor de TaskLink tardó en responder. Inténtalo de nuevo.',
+        connectionFailure: true,
       );
     }
   }

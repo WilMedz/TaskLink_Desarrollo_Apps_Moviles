@@ -10,6 +10,8 @@ import 'src/academic_api.dart';
 import 'src/role_shell.dart';
 import 'src/design_system/app_theme.dart';
 import 'src/design_system/components.dart';
+import 'src/design_system/brand_artwork.dart';
+import 'src/login_page.dart';
 import 'src/tasklink_api.dart';
 
 void main() {
@@ -26,7 +28,7 @@ class TaskLinkApp extends StatefulWidget {
 
 class _TaskLinkAppState extends State<TaskLinkApp> {
   final _client = http.Client();
-  late final Future<TaskLinkApi> _startup = _initialize();
+  late Future<TaskLinkApi> _startup = _initialize();
 
   Future<TaskLinkApi> _initialize() async {
     const apiUrl = String.fromEnvironment(
@@ -69,11 +71,20 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
           return Scaffold(
             appBar: AppBar(title: const Text('TaskLink')),
             body: _StatusPanel(
-              message: error is FormatException ? error.message : 'Firebase no pudo iniciar. Revisa la configuración de TaskLink.',
+              message: error is FormatException
+                  ? error.message
+                  : 'No se pudieron iniciar los servicios de TaskLink.',
+              retry: error is FormatException
+                  ? null
+                  : () {
+                      setState(() {
+                        _startup = _initialize();
+                      });
+                    },
             ),
           );
         }
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const _BrandStartup('Iniciando TaskLink…');
       },
     ),
   );
@@ -93,6 +104,7 @@ class _SessionGateState extends State<_SessionGate> {
   TaskLinkSession? _session;
   String? _error;
   bool _restoring = true;
+  bool _connectionIssue = false;
   bool _working = false;
 
   @override
@@ -107,12 +119,22 @@ class _SessionGateState extends State<_SessionGate> {
       _restoring = true;
       _working = true;
       _error = null;
+      _connectionIssue = false;
     });
     try {
       final session = await widget.auth.restore();
       if (mounted) setState(() => _session = session);
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = authError(error));
+      if (mounted) {
+        setState(() {
+          _error = authError(error);
+          _connectionIssue = switch (error) {
+            TaskLinkException(:final connectionFailure) => connectionFailure,
+            FirebaseAuthException(code: 'network-request-failed') => true,
+            _ => false,
+          };
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -128,12 +150,22 @@ class _SessionGateState extends State<_SessionGate> {
     setState(() {
       _working = true;
       _error = null;
+      _connectionIssue = false;
     });
     try {
       final session = await widget.auth.signIn(email, password);
       if (mounted) setState(() => _session = session);
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = authError(error));
+      if (mounted) {
+        setState(() {
+          _error = authError(error);
+          _connectionIssue = switch (error) {
+            TaskLinkException(:final connectionFailure) => connectionFailure,
+            FirebaseAuthException(code: 'network-request-failed') => true,
+            _ => false,
+          };
+        });
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -163,13 +195,14 @@ class _SessionGateState extends State<_SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_restoring) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const _BrandStartup('Comprobando tu sesión…');
     }
     final session = _session;
     if (session == null) {
-      return _LoginPage(
+      return LoginPage(
         busy: _working,
         error: _error,
+        connectionIssue: _connectionIssue,
         onSignIn: _signIn,
         onRetrySession: _error != null && widget.auth.hasStoredSession
             ? _restore
@@ -187,157 +220,52 @@ class _SessionGateState extends State<_SessionGate> {
   }
 }
 
-class _LoginPage extends StatefulWidget {
-  const _LoginPage({
-    required this.busy,
-    required this.error,
-    required this.onSignIn,
-    required this.onRetrySession,
-  });
-
-  final bool busy;
-  final String? error;
-  final Future<void> Function(String, String) onSignIn;
-  final Future<void> Function()? onRetrySession;
-
-  @override
-  State<_LoginPage> createState() => _LoginPageState();
-}
-
-class _LoginPageState extends State<_LoginPage> {
-  final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  bool _hidePassword = true;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!widget.busy && _form.currentState!.validate()) {
-      FocusScope.of(context).unfocus();
-      widget.onSignIn(_email.text, _password.text);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: AutofillGroup(
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const WorkspaceHeader(
-                        'TaskLink',
-                        subtitle: 'Institución Educativa Rey Josías',
-                        icon: Icons.auto_stories_outlined,
-                      ),
-                      const SizedBox(height: AppSpace.xl),
-                      Text(
-                        'Inicia sesión',
-                        style: theme.textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: AppSpace.lg),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        enabled: !widget.busy,
-                        decoration: const InputDecoration(
-                          labelText: 'Correo institucional',
-                          prefixIcon: Icon(Icons.alternate_email),
-                        ),
-                        validator: (value) => (value ?? '').trim().contains('@')
-                            ? null
-                            : 'Ingresa tu correo.',
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: _hidePassword,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        enabled: !widget.busy,
-                        decoration: InputDecoration(
-                          labelText: 'Contraseña',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _hidePassword
-                                ? 'Mostrar contraseña'
-                                : 'Ocultar contraseña',
-                            onPressed: () =>
-                                setState(() => _hidePassword = !_hidePassword),
-                            icon: Icon(
-                              _hidePassword
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                            ),
-                          ),
-                        ),
-                        validator: (value) => (value ?? '').isEmpty
-                            ? 'Ingresa tu contraseña.'
-                            : null,
-                      ),
-                      if (widget.error case final error?) ...[
-                        const SizedBox(height: 12),
-                        FeedbackPanel(
-                          error,
-                          error: true,
-                          icon: Icons.error_outline,
-                        ),
-                      ],
-                      if (widget.busy)
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'Autenticando',
-                        ),
-                      const SizedBox(height: AppSpace.xl),
-                      FilledButton(
-                        onPressed: widget.busy ? null : _submit,
-                        child: Text(
-                          widget.busy ? 'Ingresando…' : 'Iniciar sesión',
-                        ),
-                      ),
-                      if (widget.onRetrySession case final retry?)
-                        TextButton(
-                          onPressed: widget.busy ? null : retry,
-                          child: const Text('Recuperar sesión'),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({required this.message});
+class _BrandStartup extends StatelessWidget {
+  const _BrandStartup(this.message);
 
   final String message;
 
   @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.brandPaper,
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BrandArtwork.icon(height: 124),
+            const SizedBox(height: AppSpace.xl),
+            Text(message, style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: AppSpace.lg),
+            const SizedBox(width: 120, child: LinearProgressIndicator()),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _StatusPanel extends StatelessWidget {
+  const _StatusPanel({required this.message, this.retry});
+
+  final String message;
+  final VoidCallback? retry;
+
+  @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: FeedbackPanel(message, error: true, icon: Icons.error_outline),
+      padding: const EdgeInsets.all(AppSpace.xl),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: FeedbackPanel(
+          message,
+          error: true,
+          icon: Icons.error_outline,
+          action: retry == null
+              ? null
+              : TextButton(onPressed: retry, child: const Text('Reintentar')),
+        ),
+      ),
     ),
   );
 }

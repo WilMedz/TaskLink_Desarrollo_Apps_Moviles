@@ -83,7 +83,16 @@ class AuthSession {
     }
 
     // Refresh the email_verified claim before authorizing a restored session.
-    final profile = await _api.loadAccess(user.uid, (_) => token(true));
+    final accessProfile = await _api.loadAccess(user.uid, (_) => token(true));
+    final firebaseName = current.displayName?.trim();
+    final fullName = accessProfile.fullName.isNotEmpty
+        ? accessProfile.fullName
+        : firebaseName ?? '';
+    final profile = AccessProfile(
+      uid: accessProfile.uid,
+      role: accessProfile.role,
+      fullName: fullName,
+    );
     return TaskLinkSession(profile: profile, token: token);
   }
 

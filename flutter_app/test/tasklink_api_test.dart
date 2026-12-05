@@ -50,6 +50,7 @@ void main() {
               'uid': 'estudiante-prueba',
               'rol': entry.key,
               'emailVerified': true,
+              'fullName': 'Nombre de prueba',
             });
           }),
         );
@@ -58,6 +59,7 @@ void main() {
           (_) async => 'token',
         );
         expect(access.role, entry.value);
+        expect(access.fullName, 'Nombre de prueba');
       }
     },
   );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -29,6 +31,7 @@ class TaskLinkApp extends StatefulWidget {
 class _TaskLinkAppState extends State<TaskLinkApp> {
   final _client = http.Client();
   late Future<TaskLinkApi> _startup = _initialize();
+  bool _splashAnimationComplete = false;
 
   Future<TaskLinkApi> _initialize() async {
     const apiUrl = String.fromEnvironment(
@@ -48,6 +51,11 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
     super.dispose();
   }
 
+  void _completeSplashAnimation() {
+    if (!mounted || _splashAnimationComplete) return;
+    setState(() => _splashAnimationComplete = true);
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'TaskLink',
@@ -60,7 +68,7 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
       future: _startup,
       builder: (context, snapshot) {
         final api = snapshot.data;
-        if (api != null) {
+        if (api != null && _splashAnimationComplete) {
           return _SessionGate(
             auth: AuthSession(FirebaseAuth.instance, api),
             api: api,
@@ -84,7 +92,10 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
             ),
           );
         }
-        return const _BrandStartup('Iniciando TaskLink…');
+        return _BrandStartup(
+          'Iniciando TaskLink…',
+          onAnimationComplete: _completeSplashAnimation,
+        );
       },
     ),
   );
@@ -195,7 +206,7 @@ class _SessionGateState extends State<_SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_restoring) {
-      return const _BrandStartup('Comprobando tu sesión…');
+      return const _BrandStartup('Comprobando tu sesión…', animate: false);
     }
     final session = _session;
     if (session == null) {
@@ -220,29 +231,130 @@ class _SessionGateState extends State<_SessionGate> {
   }
 }
 
-class _BrandStartup extends StatelessWidget {
-  const _BrandStartup(this.message);
+class _BrandStartup extends StatefulWidget {
+  const _BrandStartup(
+    this.message, {
+    this.animate = true,
+    this.onAnimationComplete,
+  });
 
   final String message;
+  final bool animate;
+  final VoidCallback? onAnimationComplete;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.brandPaper,
-    body: SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const BrandArtwork.icon(height: 124),
-            const SizedBox(height: AppSpace.xl),
-            Text(message, style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: AppSpace.lg),
-            const SizedBox(width: 120, child: LinearProgressIndicator()),
-          ],
+  State<_BrandStartup> createState() => _BrandStartupState();
+}
+
+class _BrandStartupState extends State<_BrandStartup> {
+  static const _brandName = 'TaskLink';
+  static const _typingInterval = Duration(milliseconds: 85);
+  static const _splashDuration = Duration(milliseconds: 1800);
+  static const _subtitleFadeDuration = Duration(milliseconds: 350);
+
+  Timer? _typingTimer;
+  Timer? _completionTimer;
+  int _visibleCharacters = 0;
+  bool _showSubtitle = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      _typingTimer = Timer.periodic(_typingInterval, _revealNextCharacter);
+      _completionTimer = Timer(_splashDuration, () {
+        if (!mounted) return;
+        widget.onAnimationComplete?.call();
+      });
+    } else {
+      _visibleCharacters = _brandName.length;
+      _showSubtitle = true;
+    }
+  }
+
+  void _revealNextCharacter(Timer timer) {
+    if (!mounted) {
+      timer.cancel();
+      return;
+    }
+    setState(() {
+      _visibleCharacters++;
+      if (_visibleCharacters == _brandName.length) {
+        _showSubtitle = true;
+        timer.cancel();
+        _typingTimer = null;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _typingTimer?.cancel();
+    _completionTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleName = _brandName.substring(0, _visibleCharacters);
+    final taskEnd = visibleName.length < 4 ? visibleName.length : 4;
+    final heading = Theme.of(context).textTheme.headlineMedium;
+    return Scaffold(
+      backgroundColor: AppColors.brandPaper,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const BrandArtwork.icon(height: 124),
+              const SizedBox(height: AppSpace.xl),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: visibleName.substring(0, taskEnd),
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    TextSpan(
+                      text: visibleName.substring(taskEnd),
+                      style: const TextStyle(
+                        color: AppColors.blue,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                style: heading,
+              ),
+              const SizedBox(height: AppSpace.sm),
+              AnimatedOpacity(
+                opacity: _showSubtitle ? 1 : 0,
+                duration: _subtitleFadeDuration,
+                child: Text(
+                  'APRENDER  •  ENTREGAR  •  AVANZAR',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.xl),
+              Text(
+                widget.message,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpace.lg),
+              const SizedBox(width: 120, child: LinearProgressIndicator()),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _StatusPanel extends StatelessWidget {

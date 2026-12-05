@@ -64,9 +64,47 @@ class _RoleShellState extends State<RoleShell> {
   final _revisions = <_Destination, int>{};
   bool _leaving = false;
 
+  String get _welcomeName {
+    final fullName = widget.profile.fullName.trim();
+    if (fullName.isNotEmpty) return fullName;
+
+    final emailName = widget.email?.trim().split('@').first.trim() ?? '';
+    if (emailName.isNotEmpty) return emailName;
+
+    return widget.profile.role.label;
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.navy,
+          margin: const EdgeInsets.all(AppSpace.lg),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_outline, color: Colors.white),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(
+                  'Bienvenido: $_welcomeName',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
     _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
       if (!mounted || !_push.belongsToSession(message)) return;
       final notification = message.notification;

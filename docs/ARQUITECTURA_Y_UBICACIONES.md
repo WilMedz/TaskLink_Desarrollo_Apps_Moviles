@@ -60,11 +60,11 @@ El catálogo de versiones de `gradle/libs.versions.toml` corresponde al proyecto
 
 | Función | Ubicación y comportamiento actual |
 |---|---|
-| Arranque, Firebase y API | [main.dart](../flutter_app/lib/main.dart#L17): `main()`, `TaskLinkApp`, inicialización Firebase y `API_URL`. [_SessionGate](../flutter_app/lib/main.dart#L93) restaura sesión, dirige al login o abre `RoleShell`. [_BrandStartup](../flutter_app/lib/main.dart#L223) es un estado visual estático con marca y progreso; no tiene animación temporizada. |
+| Arranque, Firebase y API | [main.dart](../flutter_app/lib/main.dart#L17): `main()`, `TaskLinkApp`, inicialización Firebase y `API_URL`. [_SessionGate](../flutter_app/lib/main.dart#L104) restaura sesión, dirige al login o abre `RoleShell`. [_BrandStartup](../flutter_app/lib/main.dart#L234) escribe “TaskLink” carácter por carácter cada 85 ms y desvanece el subtítulo; conserva el progreso durante la inicialización y la restauración de sesión. |
 | Login | [login_page.dart](../flutter_app/lib/src/login_page.dart#L7): correo, contraseña, mostrar/ocultar contraseña, iniciar sesión y reintentar sesión. No implementa Google Sign-In. |
-| Sesión y roles | [auth_session.dart](../flutter_app/lib/src/auth_session.dart#L14): Firebase correo/contraseña, verificación, token y cierre. [models.dart](../flutter_app/lib/src/models.dart#L1): `AppRole`, `AccessProfile`, estado y modelos de tareas. |
+| Sesión y roles | [auth_session.dart](../flutter_app/lib/src/auth_session.dart#L14): Firebase correo/contraseña, verificación, token y cierre; completa `AccessProfile.fullName` con el nombre de Firebase Auth cuando el endpoint no lo devuelve. [models.dart](../flutter_app/lib/src/models.dart#L27): `AppRole`, `AccessProfile` (UID, rol y nombre completo), estado y modelos de tareas. |
 | Tema y marca | [app_theme.dart](../flutter_app/lib/src/design_system/app_theme.dart#L3), [components.dart](../flutter_app/lib/src/design_system/components.dart#L1), [brand_artwork.dart](../flutter_app/lib/src/design_system/brand_artwork.dart#L1). Inter y assets se registran en [pubspec.yaml](../flutter_app/pubspec.yaml#L1). |
-| Navegación y perfil | [role_shell.dart](../flutter_app/lib/src/role_shell.dart#L134): destinos por rol y **Más**; perfil y mapa se abren desde ese destino, con acceso adicional al perfil en el encabezado. |
+| Navegación y perfil | [role_shell.dart](../flutter_app/lib/src/role_shell.dart#L176): destinos por rol y **Más**; perfil y mapa se abren desde ese destino, con acceso adicional al perfil en el encabezado. `RoleShell.initState` muestra una vez el SnackBar “Bienvenido: <nombre>” al crear el shell; prioriza nombre completo, luego usuario de correo y finalmente etiqueta del rol ([role_shell.dart](../flutter_app/lib/src/role_shell.dart#L78)). |
 | Push FCM | [push_session.dart](../flutter_app/lib/src/push_session.dart#L7): permiso, token, rotación, vinculación y desvinculación. `RoleShell` procesa mensajes en primer plano, al abrir y al iniciar. |
 | Mapa y GPS | [map_page.dart](../flutter_app/lib/src/map_page.dart#L19): consentimiento por UID en SharedPreferences, permisos y `getPositionStream` en primer plano. Muestra un marcador institucional; el centro predeterminado es el campus de Cajamarca (`-7.1714604, -78.5006754`) y puede sobrescribirse con `--dart-define`. No hay marcadores interiores estáticos. |
 | API HTTP | [tasklink_api.dart](../flutter_app/lib/src/tasklink_api.dart#L25): URL base, bearer token, refresco una vez tras 401, JSON, `queryParameters`, carga/descarga y traducción de errores. [academic_api.dart](../flutter_app/lib/src/academic_api.dart#L1) agrega paginación y operaciones académicas. |
@@ -77,7 +77,7 @@ El catálogo de versiones de `gradle/libs.versions.toml` corresponde al proyecto
 
 ### Navegación inferior Flutter real
 
-Los destinos son definidos en [RoleShell._tabs](../flutter_app/lib/src/role_shell.dart#L134):
+Los destinos son definidos en [RoleShell._tabs](../flutter_app/lib/src/role_shell.dart#L176):
 
 | Rol | Barra inferior |
 |---|---|

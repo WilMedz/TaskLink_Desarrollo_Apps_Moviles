@@ -25,18 +25,28 @@ enum AppRole {
 }
 
 class AccessProfile {
-  const AccessProfile({required this.uid, required this.role});
+  const AccessProfile({
+    required this.uid,
+    required this.role,
+    this.fullName = '',
+  });
 
   factory AccessProfile.fromJson(Map<String, dynamic> json) {
     final uid = json['uid'];
+    final fullName = json['fullName'] ?? json['displayName'];
     if (uid is! String || uid.isEmpty || json['emailVerified'] != true) {
       throw const FormatException('Identidad inválida');
     }
-    return AccessProfile(uid: uid, role: AppRole.fromApi(json['rol']));
+    return AccessProfile(
+      uid: uid,
+      role: AppRole.fromApi(json['rol']),
+      fullName: fullName is String ? fullName.trim() : '',
+    );
   }
 
   final String uid;
   final AppRole role;
+  final String fullName;
 }
 
 enum TaskState {

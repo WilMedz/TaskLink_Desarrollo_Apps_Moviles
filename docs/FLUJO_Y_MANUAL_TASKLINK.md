@@ -6,7 +6,7 @@ Documento maestro que consolida la referencia funcional, el diseño visual y la 
 
 El cliente Flutter para Android, `pe.tasklink.mobile`, autentica a las personas con Firebase Authentication y consulta el backend para las funciones académicas. La institución organiza cursos, secciones, asignaciones docentes y matrículas; docentes publican tareas y registran resultados; estudiantes entregan trabajos; tutores consultan información de estudiantes vinculados. El repositorio mantiene también un cliente Android nativo independiente.
 
-El inicio de sesión Flutter actual usa correo y contraseña institucionales; exige que el correo esté verificado antes de solicitar el perfil y el rol al backend. No hay un acceso Google implementado en la interfaz Flutter. Véanse [LoginPage](../flutter_app/lib/src/login_page.dart#L7), [AuthSession](../flutter_app/lib/src/auth_session.dart#L14) y [AccessProfile](../flutter_app/lib/src/models.dart#L27).
+El inicio de sesión Flutter actual usa correo y contraseña institucionales; exige que el correo esté verificado antes de solicitar el perfil y el rol al backend. Al abrir el shell de rol se muestra una sola vez por entrada el saludo **“Bienvenido: <nombre>”**: prioriza `AccessProfile.fullName`; si está vacío, usa el nombre antes de `@` del correo y, si tampoco existe, la etiqueta del rol. No hay un acceso Google implementado en la interfaz Flutter. Véanse [LoginPage](../flutter_app/lib/src/login_page.dart#L7), [AuthSession](../flutter_app/lib/src/auth_session.dart#L14), [AccessProfile](../flutter_app/lib/src/models.dart#L27) y [RoleShell](../flutter_app/lib/src/role_shell.dart#L96).
 
 Para cambiar de cuenta, abre **Mi perfil** desde el encabezado o desde **Más** y usa **Cerrar sesión**. El cierre intenta desvincular el token FCM de la sesión.
 
@@ -42,7 +42,7 @@ La asignación y matrícula son operaciones separadas en Flutter; la navegación
 
 ## Navegación Flutter implementada
 
-La barra inferior contiene un destino **Más** en lugar de destinos separados para mapa y perfil. El perfil también se puede abrir desde el icono del encabezado. En pantallas anchas, los destinos se muestran en una barra lateral. La definición está en [RoleShell._tabs](../flutter_app/lib/src/role_shell.dart#L134) y la construcción de la navegación en [RoleShell.build](../flutter_app/lib/src/role_shell.dart#L267).
+La barra inferior contiene un destino **Más** en lugar de destinos separados para mapa y perfil. El perfil también se puede abrir desde el icono del encabezado. En pantallas anchas, los destinos se muestran en una barra lateral. La definición está en [RoleShell._tabs](../flutter_app/lib/src/role_shell.dart#L176) y la construcción de la navegación en [RoleShell.build](../flutter_app/lib/src/role_shell.dart#L314).
 
 | Rol | Destinos que aparecen en la barra inferior | Pantallas disponibles |
 |---|---|---|
@@ -126,7 +126,7 @@ Evidencia visual automatizada:
 
 ![Dashboard a 840 dp](../flutter_app/test/goldens/dashboard_840.png)
 
-El arranque actual muestra un isotipo y una barra de progreso mientras Firebase/la API se inicializan o se restaura la sesión. No es una animación temporizada letra por letra y `pubspec.yaml` registra `assets/branding/`, no `assets/logo_tasklink.png`. Referencias: [_BrandStartup](../flutter_app/lib/main.dart#L223) y [pubspec.yaml](../flutter_app/pubspec.yaml#L1).
+El arranque muestra el isotipo centrado y escribe “TaskLink” letra por letra cada 85 ms; “Task” usa `#06234F`, “Link” usa `#005BEA` y el subtítulo aparece con opacidad suave. La animación inicial dura aproximadamente 1,8 s; la pantalla mantiene la barra de progreso durante la inicialización de Firebase/API y la restauración de sesión. El saludo “Bienvenido: <nombre>” se muestra una vez al crear `RoleShell`, usando como respaldo el usuario del correo y luego la etiqueta del rol; no se repite al cambiar de pestaña. La marca usa `BrandArtwork` y `pubspec.yaml` registra `assets/branding/`. Referencias: [_BrandStartup](../flutter_app/lib/main.dart#L234), [RoleShell.initState](../flutter_app/lib/src/role_shell.dart#L78) y [pubspec.yaml](../flutter_app/pubspec.yaml#L1).
 
 ## Demostración
 

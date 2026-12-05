@@ -7,6 +7,8 @@ import 'package:tasklink_flutter/src/academic_widgets.dart';
 import 'package:tasklink_flutter/src/academic_api.dart';
 import 'package:tasklink_flutter/src/design_system/app_theme.dart';
 import 'package:tasklink_flutter/src/design_system/components.dart';
+import 'package:tasklink_flutter/src/design_system/brand_artwork.dart';
+import 'package:tasklink_flutter/src/login_page.dart';
 import 'package:tasklink_flutter/src/tasklink_api.dart';
 
 Widget app(Widget body) => MaterialApp(
@@ -48,6 +50,70 @@ void main() {
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
   });
+  testWidgets('acceso con marca original a 393 dp', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(393, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: taskLinkTheme(),
+        home: LoginPage(busy: false, error: null, onSignIn: (_, _) async {}),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        ResizeImage.resizeIfNeeded(
+          1440,
+          null,
+          const AssetImage(BrandAssets.horizontal),
+        ),
+        tester.element(find.byType(LoginPage)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/login_393.png'),
+    );
+  });
+
+  testWidgets(
+    'el formulario se desplaza con teclado abierto y puede reintentar',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 650));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var retries = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: taskLinkTheme(),
+          home: LoginPage(
+            busy: false,
+            error: 'No pudimos conectar con el servidor de TaskLink.',
+            connectionIssue: true,
+            onSignIn: (_, _) async {},
+            onRetrySession: () async {
+              retries++;
+            },
+          ),
+        ),
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.ensureVisible(find.byType(TextFormField).first);
+      await tester.tap(find.byType(TextFormField).first);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final retry = find.text('Reintentar conexión de la sesión');
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(retries, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final width in [320.0, 360.0, 393.0, 430.0, 600.0, 840.0]) {
     testWidgets('panel legible a ${width.toInt()} dp y texto al 150 %', (
       tester,

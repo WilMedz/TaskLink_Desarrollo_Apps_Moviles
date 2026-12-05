@@ -23,9 +23,15 @@ dependencies:
   path: ^1.9.1
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   test: ^1.26.3
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.7
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

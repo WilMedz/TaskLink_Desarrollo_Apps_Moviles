@@ -20,6 +20,9 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     Page<AttendanceRecord> findByStudent_UidOrderByDateDescIdDesc(String studentUid, Pageable page);
 
+    Page<AttendanceRecord> findByStudent_UidAndStatusInOrderByDateDescIdDesc(
+            String studentUid, List<AttendanceRecord.Status> status, Pageable page);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AttendanceRecord> findByIdAndAssignment_Id(long id, long assignmentId);
 

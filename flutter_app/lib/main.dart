@@ -8,6 +8,8 @@ import 'firebase_options.dart';
 import 'src/auth_session.dart';
 import 'src/academic_api.dart';
 import 'src/role_shell.dart';
+import 'src/design_system/app_theme.dart';
+import 'src/design_system/components.dart';
 import 'src/tasklink_api.dart';
 
 void main() {
@@ -47,22 +49,10 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'TaskLink',
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF164BBD))
-          .copyWith(
-            primary: const Color(0xFF164BBD),
-            onPrimary: Colors.white,
-            secondary: const Color(0xFF142B53),
-            onSecondary: Colors.white,
-            surface: Colors.white,
-          ),
-      scaffoldBackgroundColor: const Color(0xFFF1F5F9),
-      inputDecorationTheme: const InputDecorationTheme(
-        filled: true,
-        border: OutlineInputBorder(),
-      ),
-    ),
+    theme: taskLinkTheme(),
+    locale: const Locale('es', 'PE'),
+    supportedLocales: const [Locale('es', 'PE')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     debugShowCheckedModeBanner: false,
     home: FutureBuilder<TaskLinkApi>(
       future: _startup,
@@ -191,6 +181,7 @@ class _SessionGateState extends State<_SessionGate> {
       profile: session.profile,
       api: AcademicApi(widget.api, session.token),
       email: FirebaseAuth.instance.currentUser?.email,
+      displayName: FirebaseAuth.instance.currentUser?.displayName,
       onLogout: _signOut,
     );
   }
@@ -242,17 +233,24 @@ class _LoginPageState extends State<_LoginPage> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: AutofillGroup(
                 child: Form(
                   key: _form,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('TaskLink', style: theme.textTheme.headlineLarge),
-                      const SizedBox(height: 8),
-                      Text('Inicia sesión', style: theme.textTheme.titleLarge),
-                      const SizedBox(height: 24),
+                      const WorkspaceHeader(
+                        'TaskLink',
+                        subtitle: 'Institución Educativa Rey Josías',
+                        icon: Icons.auto_stories_outlined,
+                      ),
+                      const SizedBox(height: AppSpace.xl),
+                      Text(
+                        'Inicia sesión',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: AppSpace.lg),
                       TextFormField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
@@ -260,8 +258,8 @@ class _LoginPageState extends State<_LoginPage> {
                         autofillHints: const [AutofillHints.email],
                         enabled: !widget.busy,
                         decoration: const InputDecoration(
-                          labelText: 'Correo',
-                          border: OutlineInputBorder(),
+                          labelText: 'Correo institucional',
+                          prefixIcon: Icon(Icons.alternate_email),
                         ),
                         validator: (value) => (value ?? '').trim().contains('@')
                             ? null
@@ -276,7 +274,7 @@ class _LoginPageState extends State<_LoginPage> {
                         enabled: !widget.busy,
                         decoration: InputDecoration(
                           labelText: 'Contraseña',
-                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _hidePassword
                                 ? 'Mostrar contraseña'
@@ -296,12 +294,17 @@ class _LoginPageState extends State<_LoginPage> {
                       ),
                       if (widget.error case final error?) ...[
                         const SizedBox(height: 12),
-                        Text(
+                        FeedbackPanel(
                           error,
-                          style: TextStyle(color: theme.colorScheme.error),
+                          error: true,
+                          icon: Icons.error_outline,
                         ),
                       ],
-                      const SizedBox(height: 20),
+                      if (widget.busy)
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Autenticando',
+                        ),
+                      const SizedBox(height: AppSpace.xl),
                       FilledButton(
                         onPressed: widget.busy ? null : _submit,
                         child: Text(
@@ -334,7 +337,7 @@ class _StatusPanel extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: Text(message, textAlign: TextAlign.center),
+      child: FeedbackPanel(message, error: true, icon: Icons.error_outline),
     ),
   );
 }

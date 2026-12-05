@@ -4,9 +4,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="TaskLink Flutter"
+        android:label="TaskLink"
         android:name="${applicationName}"
-        android:icon="@drawable/logo_tasklink">
+        android:icon="@drawable/tasklink_icon">
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="${tasklinkMapsApiKey}" />
         <activity
             android:name=".MainActivity"

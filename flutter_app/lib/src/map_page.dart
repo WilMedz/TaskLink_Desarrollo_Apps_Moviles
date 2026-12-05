@@ -6,6 +6,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'academic_widgets.dart';
+import 'design_system/components.dart';
+
 class MapPage extends StatefulWidget {
   const MapPage(this.uid, {super.key});
   final String uid;
@@ -183,21 +186,25 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Center(child: CircularProgressIndicator());
+    const header = WorkspaceHeader(
+      'Ubicación del colegio',
+      subtitle: 'Institución Educativa Rey Josías',
+      icon: Icons.location_on_outlined,
+    );
     if (!_mapsConfigured) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            _error ?? 'Configura la clave de Google Maps en Android para abrir el mapa.',
-            textAlign: TextAlign.center,
-          ),
+      return PageBody([
+        header,
+        FeedbackPanel(
+          _error ?? 'El mapa estará disponible cuando la institución configure el servicio cartográfico.',
+          icon: Icons.map_outlined,
         ),
-      );
+      ]);
     }
     final position = _position;
-    return Column(
-      children: [
-        SwitchListTile(
+    return PageBody([
+      header,
+      Card(
+        child: SwitchListTile(
           title: const Text('Mostrar mi ubicación'),
           subtitle: const Text(
             'Tu posición solo se usa en el mapa mientras lo tengas abierto.',
@@ -205,49 +212,53 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
           value: _consent,
           onChanged: _setConsent,
         ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Text(_error!),
-                Wrap(
-                  children: [
-                    TextButton(
-                      onPressed: () => _sync(request: true),
-                      child: const Text('Reintentar'),
-                    ),
-                    TextButton(
-                      onPressed: Geolocator.openAppSettings,
-                      child: const Text('Ajustes de la app'),
-                    ),
-                    TextButton(
-                      onPressed: Geolocator.openLocationSettings,
-                      child: const Text('Ajustes de ubicación'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        if (position != null)
-          TextButton.icon(
-            onPressed: () => _controller?.animateCamera(
-              CameraUpdate.newLatLngZoom(
-                LatLng(position.latitude, position.longitude),
-                16,
+      ),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              FeedbackPanel(_error!, icon: Icons.location_disabled_outlined),
+              Wrap(
+                children: [
+                  TextButton(
+                    onPressed: () => _sync(request: true),
+                    child: const Text('Reintentar'),
+                  ),
+                  TextButton(
+                    onPressed: Geolocator.openAppSettings,
+                    child: const Text('Ajustes de la app'),
+                  ),
+                  TextButton(
+                    onPressed: Geolocator.openLocationSettings,
+                    child: const Text('Ajustes de ubicación'),
+                  ),
+                ],
               ),
-            ),
-            label: const Text('Centrar en mi ubicación'),
-            icon: const Icon(Icons.my_location),
-          ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-          child: Text(
-            'La sede se muestra cuando tiene coordenadas configuradas.',
+            ],
           ),
         ),
-        Expanded(
+      if (position != null)
+        TextButton.icon(
+          onPressed: () => _controller?.animateCamera(
+            CameraUpdate.newLatLngZoom(
+              LatLng(position.latitude, position.longitude),
+              16,
+            ),
+          ),
+          label: const Text('Centrar en mi ubicación'),
+          icon: const Icon(Icons.my_location),
+        ),
+      if (_schoolLocation == null)
+        const FeedbackPanel(
+          'Las coordenadas de la sede todavía no están configuradas.',
+          icon: Icons.info_outline,
+        ),
+      SizedBox(
+        height:
+            MediaQuery.sizeOf(context).height.clamp(300, 540).toDouble() * .72,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
           child: GoogleMap(
             initialCameraPosition: CameraPosition(
               target: _schoolLocation ?? _defaultCenter,
@@ -266,7 +277,7 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
             myLocationButtonEnabled: false,
           ),
         ),
-      ],
-    );
+      ),
+    ]);
   }
 }

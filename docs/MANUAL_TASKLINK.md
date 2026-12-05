@@ -93,3 +93,7 @@ remota.
   La instalación, las pruebas visuales de los cuatro roles, el selector
   de archivos Android y las pruebas Firebase y de ubicación de extremo
   a extremo están pendientes.
+- El perfil de producción arrancó localmente con PostgreSQL 17.12.
+  Flyway aplicó las cinco migraciones sobre una base vacía y las validó
+  en el segundo arranque. Hibernate validó el esquema y `/api/health`
+  devolvió `UP`. La instancia temporal se detuvo al terminar.

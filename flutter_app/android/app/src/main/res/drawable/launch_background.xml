@@ -1,5 +1,5 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white"/>
-    <item android:width="72dp" android:height="72dp" android:gravity="center"
-        android:drawable="@drawable/tasklink_icon"/>
+    <item android:drawable="@color/tasklink_brand_background" />
+    <item android:width="112dp" android:height="112dp"
+        android:gravity="center" android:drawable="@mipmap/ic_tasklink" />
 </layer-list>

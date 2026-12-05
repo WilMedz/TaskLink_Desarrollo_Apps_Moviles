@@ -44,22 +44,28 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/me",
                                 "/api/access",
-                                "/api/admin/accounts",
                                 "/api/admin/courses"
                         ).authenticated()
                         .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/admin/accounts/**"
+                        ).authenticated()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/admin/accounts/**"
+                        ).authenticated()
+                        .requestMatchers(
                                 HttpMethod.PUT,
-                                "/api/admin/accounts/*"
+                                "/api/admin/accounts/**"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.PATCH,
-                                "/api/admin/accounts/*"
+                                "/api/admin/accounts/**"
                         ).authenticated()
                         .requestMatchers(
                                 HttpMethod.DELETE,
-                                "/api/admin/accounts/*"
+                                "/api/admin/accounts/**"
                         ).authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/admin/accounts").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/devices").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/devices").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/notices", "/api/admin/student-enrollments").authenticated()

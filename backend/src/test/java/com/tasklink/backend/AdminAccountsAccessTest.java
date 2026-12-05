@@ -114,7 +114,7 @@ class AdminAccountsAccessTest {
     }
 
     @Test
-    void unverifiedAdminCannotReadAccounts() throws Exception {
+    void activeAdminCanReadAccountsWithoutEmailVerification() throws Exception {
         String uid = "test-unverified-admin";
 
         repository.saveAndFlush(
@@ -128,7 +128,7 @@ class AdminAccountsAccessTest {
                                         .claim("email_verified", false)
                                 ))
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test

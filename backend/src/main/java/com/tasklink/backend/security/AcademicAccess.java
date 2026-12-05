@@ -46,6 +46,15 @@ public class AcademicAccess {
         return account;
     }
 
+    public UserAccount requireAdministrator(Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+            throw forbidden();
+        }
+        return accounts.findById(jwt.getSubject())
+                .filter(account -> account.isActive() && account.getRole() == AccountRole.ADMIN)
+                .orElseThrow(AcademicAccess::forbidden);
+    }
+
     public TeachingAssignment ownedAssignment(Jwt jwt, long assignmentId) {
         return ownedAssignment(requireRole(jwt, AccountRole.DOCENTE), assignmentId);
     }

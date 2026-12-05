@@ -31,7 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/admin/accounts")
-@PreAuthorize("@accountAuthorization.isAdmin(authentication)")
+@PreAuthorize("@accountAuthorization.isActiveAdmin(authentication)")
 public class AdminAccountsController {
 
     private final UserAccountRepository repository;

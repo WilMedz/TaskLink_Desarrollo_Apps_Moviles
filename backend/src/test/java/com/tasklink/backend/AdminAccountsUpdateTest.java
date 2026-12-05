@@ -126,6 +126,27 @@ class AdminAccountsUpdateTest {
     }
 
     @Test
+    void activeAdminCanUpdateAccountsWithoutEmailVerificationClaim() throws Exception {
+        create("unverified-update-admin", AccountRole.ADMIN);
+        create("unverified-update-target", AccountRole.ESTUDIANTE);
+
+        mockMvc.perform(
+                        put("/api/admin/accounts/{uid}", "unverified-update-target")
+                                .with(jwt().jwt(token -> token.subject("unverified-update-admin")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "role": "DOCENTE",
+                                          "active": true,
+                                          "reason": "Actualización verificada por rol de cuenta"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("DOCENTE"));
+    }
+
+    @Test
     void adminCanUpdateTheirOwnNameWithoutChangingTheirRoleOrStatus() throws Exception {
         create("self-name-admin", AccountRole.ADMIN);
 

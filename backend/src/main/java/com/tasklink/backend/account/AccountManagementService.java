@@ -22,17 +22,20 @@ public class AccountManagementService {
 
     private final UserAccountRepository repository;
     private final AcademicNotifications notifications;
+    private final AccountRelationshipCleanupService relationshipCleanup;
     private final AuditTrail audit;
     private final ObjectProvider<FirebaseApp> firebase;
 
     public AccountManagementService(
             UserAccountRepository repository,
             AcademicNotifications notifications,
+            AccountRelationshipCleanupService relationshipCleanup,
             AuditTrail audit,
             ObjectProvider<FirebaseApp> firebase
     ) {
         this.repository = repository;
         this.notifications = notifications;
+        this.relationshipCleanup = relationshipCleanup;
         this.audit = audit;
         this.firebase = firebase;
     }
@@ -122,7 +125,7 @@ public class AccountManagementService {
                         "La cuenta no existe en TaskLink."
                 ));
 
-        notifications.deleteAccountData(targetUid);
+        relationshipCleanup.deleteFor(targetUid);
         repository.delete(target);
         try {
             repository.flush();
@@ -145,7 +148,7 @@ public class AccountManagementService {
     }
 
     private UserAccount requireAdministrator(Jwt jwt) {
-        if (jwt == null || !Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
             throw forbidden("La cuenta no está autorizada.");
         }
         return repository.findByUidForUpdate(jwt.getSubject())

@@ -14,27 +14,34 @@ public class AccountAuthorization {
     }
 
     public boolean isAdmin(Authentication authentication) {
-        if (
-                authentication == null
-                        || !authentication.isAuthenticated()
-                        || !(authentication.getPrincipal() instanceof Jwt jwt)
-        ) {
-            return false;
-        }
+        Jwt jwt = authenticatedJwt(authentication);
+        return jwt != null
+                && Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))
+                && isActiveAdmin(jwt);
+    }
 
-        if (
-                !Boolean.TRUE.equals(
-                        jwt.getClaimAsBoolean("email_verified")
-                )
-        ) {
-            return false;
-        }
+    public boolean isActiveAdmin(Authentication authentication) {
+        Jwt jwt = authenticatedJwt(authentication);
+        return jwt != null && isActiveAdmin(jwt);
+    }
 
+    private boolean isActiveAdmin(Jwt jwt) {
         return repository.findById(jwt.getSubject())
                 .map(account ->
                         account.isActive()
                                 && account.getRole() == AccountRole.ADMIN
                 )
                 .orElse(false);
+    }
+
+    private Jwt authenticatedJwt(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof Jwt jwt)
+                || jwt.getSubject() == null
+                || jwt.getSubject().isBlank()) {
+            return null;
+        }
+        return jwt;
     }
 }

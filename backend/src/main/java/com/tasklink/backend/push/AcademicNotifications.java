@@ -94,6 +94,11 @@ public class AcademicNotifications {
         jdbc.update("delete from tasklink_push_device where uid = ?", uid);
     }
 
+    public void deleteAccountData(String uid) {
+        unregisterAll(uid);
+        jdbc.update("delete from tasklink_notice where recipient_uid = ? or student_uid = ?", uid, uid);
+    }
+
     private static String tokenHash(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

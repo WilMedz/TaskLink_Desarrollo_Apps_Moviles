@@ -43,16 +43,19 @@ class AdminDashboard extends StatelessWidget {
           'Auditoría',
           PagePanel(
             (page) => api.page('admin/audit-logs', page),
-            (items, _) => items.map(
-              (row) => RecordCard(
-                '${label(row, 'action')} · ${label(row, 'entityType')} #${label(row, 'entityId')}',
+            (items, _) => items.map((row) {
+              final entity = row['entityUid'] == null
+                  ? '#${label(row, 'entityId')}'
+                  : 'UID ${label(row, 'entityUid')}';
+              return RecordCard(
+                '${label(row, 'action')} · ${label(row, 'entityType')} $entity',
                 lines: [
                   '${label(row, 'actorRole')} · ${label(row, 'actorUid')}',
                   localTimestamp(row['recordedAt']),
                   'Motivo: ${label(row, 'reason')}',
                 ],
-              ),
-            ),
+              );
+            }),
           ),
         ),
         icon: const Icon(Icons.receipt_long),
@@ -68,8 +71,9 @@ final _roles = AppRole.values
 const _accountStates = [(true, 'Activa'), (false, 'Suspendida')];
 
 class AdminUsers extends StatelessWidget {
-  const AdminUsers(this.api, {super.key});
+  const AdminUsers(this.api, {required this.adminUid, super.key});
   final AcademicApi api;
+  final String adminUid;
   @override
   Widget build(
     BuildContext context,
@@ -109,6 +113,8 @@ class AdminUsers extends StatelessWidget {
       label: const Text('Crear cuenta'),
     );
     for (final account in accounts) {
+      final uid = label(account, 'uid', '');
+      final isSelf = uid == adminUid;
       yield RecordCard(
         accountName(account),
         lines: [
@@ -116,43 +122,120 @@ class AdminUsers extends StatelessWidget {
           '${label(account, 'rol')} · ${account['active'] == true ? 'Activa' : 'Suspendida'}',
         ],
         actions: [
-          TextButton(
+          IconButton(
+            tooltip: 'Editar usuario',
             onPressed: () => editRecord(
               context,
-              'Editar acceso',
+              'Editar usuario',
               [
                 InputField(
                   'displayName',
                   'Nombre completo',
                   initial: account['displayName'],
-                  required: false,
                 ),
                 InputField(
                   'rol',
                   'Rol',
                   options: _roles,
                   initial: account['rol'],
+                  enabled: !isSelf,
                 ),
                 InputField(
                   'active',
                   'Estado',
                   options: _accountStates,
                   initial: account['active'],
+                  enabled: !isSelf,
                 ),
+                reasonInput,
               ],
-              (values, _) => api.write(
-                'PUT',
-                'admin/accounts/${pathValue(account['uid'])}',
-                values,
+              (values, _) => api.updateAdminAccount(
+                uid,
+                fullName: values['displayName'] as String,
+                role: values['rol'] as String,
+                active: values['active'] as bool,
+                reason: values['reason'] as String,
               ),
               reload: reload,
             ),
-            child: const Text('Editar acceso'),
+            icon: const Icon(Icons.edit_outlined),
           ),
+          if (!isSelf)
+            IconButton(
+              tooltip: 'Eliminar usuario',
+              color: Theme.of(context).colorScheme.error,
+              onPressed: () => _deleteAdminAccount(
+                context,
+                api,
+                uid,
+                accountName(account),
+                reload,
+              ),
+              icon: const Icon(Icons.delete_outline),
+            ),
         ],
       );
     }
   });
+}
+
+Future<void> _deleteAdminAccount(
+  BuildContext context,
+  AcademicApi api,
+  String uid,
+  String name,
+  VoidCallback reload,
+) async {
+  final reasonController = TextEditingController();
+  try {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Eliminar usuario'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '¿Eliminar la cuenta de $name? Esta acción no se puede deshacer.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                maxLength: 1000,
+                decoration: const InputDecoration(labelText: 'Motivo'),
+                onChanged: (_) => setDialogState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: reasonController.text.trim().isEmpty
+                  ? null
+                  : () =>
+                        Navigator.of(dialogContext)
+                            .pop(reasonController.text.trim()),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !context.mounted) return;
+    await runAction(
+      context,
+      () => api.deleteAdminAccount(uid, reason: reason),
+      reload: reload,
+      success: 'Usuario eliminado.',
+    );
+  } finally {
+    reasonController.dispose();
+  }
 }
 
 class AdminAcademic extends StatelessWidget {

@@ -145,7 +145,11 @@ class _RoleShellState extends State<RoleShell> {
         ],
         AppRole.admin => <_Tab>[
           ('Dashboard', Icons.dashboard_outlined, () => AdminDashboard(api)),
-          ('Usuarios', Icons.manage_accounts_outlined, () => AdminUsers(api)),
+          (
+            'Usuarios',
+            Icons.manage_accounts_outlined,
+            () => AdminUsers(api, adminUid: widget.profile.uid),
+          ),
           ('Académico', Icons.school_outlined, () => AdminAcademic(api)),
         ],
       },

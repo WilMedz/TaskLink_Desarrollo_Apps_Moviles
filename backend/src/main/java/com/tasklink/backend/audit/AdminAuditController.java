@@ -24,12 +24,13 @@ public class AdminAuditController {
         return ApiPage.from(audits.findAllByOrderByRecordedAtDescIdDesc(ApiPage.request(page, size))
                 .map(log -> new Entry(
                         log.getId(), log.getActorUid(), log.getActorRole().name(), log.getAction().name(),
-                        log.getEntityType().name(), log.getEntityId(), log.getReason(), log.getRecordedAt()
+                        log.getEntityType().name(), log.getEntityId(), log.getEntityUid(),
+                        log.getReason(), log.getRecordedAt()
                 )));
     }
 
     public record Entry(
             Long id, String actorUid, String actorRole, String action, String entityType,
-            long entityId, String reason, Instant recordedAt
+            Long entityId, String entityUid, String reason, Instant recordedAt
     ) {}
 }

@@ -3,6 +3,9 @@ package com.tasklink.backend;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccount;
 import com.tasklink.backend.account.UserAccountRepository;
+import com.tasklink.backend.audit.AuditLog;
+import com.tasklink.backend.audit.AuditLogRepository;
+import org.springframework.data.domain.PageRequest;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,9 @@ class AdminAccountsUpdateTest {
 
     @Autowired
     private UserAccountRepository repository;
+
+    @Autowired
+    private AuditLogRepository auditLogs;
 
     @Test
     void adminCanChangeAnotherAccountsRole() throws Exception {
@@ -82,6 +88,68 @@ class AdminAccountsUpdateTest {
                         .orElseThrow()
                         .isActive()
         );
+    }
+
+    @Test
+    void adminCanUpdateFullNameAndRoleAliasesAndTheChangeIsAudited() throws Exception {
+        create("alias-admin", AccountRole.ADMIN);
+        create("alias-target", AccountRole.ESTUDIANTE);
+
+        mockMvc.perform(
+                        put("/api/admin/accounts/{uid}", "alias-target")
+                                .with(jwt().jwt(token -> token
+                                        .subject("alias-admin")
+                                        .claim("email_verified", true)
+                                ))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "fullName": "Nombre actualizado",
+                                          "role": "DOCENTE",
+                                          "active": true,
+                                          "reason": "Corrección solicitada por soporte"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Nombre actualizado"))
+                .andExpect(jsonPath("$.rol").value("DOCENTE"));
+
+        AuditLog entry = auditLogs.findAllByOrderByRecordedAtDescIdDesc(PageRequest.of(0, 20))
+                .getContent().stream()
+                .filter(log -> "alias-target".equals(log.getEntityUid()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(AuditLog.EntityType.USER_ACCOUNT, entry.getEntityType());
+        assertEquals(AuditLog.Action.EDITAR, entry.getAction());
+        assertEquals("Corrección solicitada por soporte", entry.getReason());
+    }
+
+    @Test
+    void adminCanUpdateTheirOwnNameWithoutChangingTheirRoleOrStatus() throws Exception {
+        create("self-name-admin", AccountRole.ADMIN);
+
+        mockMvc.perform(
+                        put("/api/admin/accounts/{uid}", "self-name-admin")
+                                .with(jwt().jwt(token -> token
+                                        .subject("self-name-admin")
+                                        .claim("email_verified", true)
+                                ))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "fullName": "Nombre del administrador",
+                                          "role": "ADMIN",
+                                          "active": true
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Nombre del administrador"));
+
+        UserAccount administrator = repository.findById("self-name-admin").orElseThrow();
+        assertEquals(AccountRole.ADMIN, administrator.getRole());
+        assertTrue(administrator.isActive());
     }
 
     @Test

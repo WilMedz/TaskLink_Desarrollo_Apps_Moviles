@@ -250,6 +250,7 @@ class InputField {
     this.secret = false,
     this.date = false,
     this.number = false,
+    this.enabled = true,
   });
   final String name;
   final String title;
@@ -260,6 +261,7 @@ class InputField {
   final bool secret;
   final bool date;
   final bool number;
+  final bool enabled;
 }
 
 const reasonInput = InputField('reason', 'Motivo obligatorio', max: 1000);
@@ -366,14 +368,16 @@ class _RecordDialogState extends State<_RecordDialog> {
               ),
             )
             .toList(),
-        onChanged: _working ? null : (value) => _values[field.name] = value,
+        onChanged: _working || !field.enabled
+            ? null
+            : (value) => _values[field.name] = value,
         validator: (value) =>
             field.required && value == null ? 'Selecciona una opción.' : null,
       );
     }
     return TextFormField(
       initialValue: _values[field.name]?.toString(),
-      enabled: !_working,
+      enabled: !_working && field.enabled,
       obscureText: field.secret,
       decoration: InputDecoration(labelText: field.title),
       keyboardType: field.number ? TextInputType.number : TextInputType.text,

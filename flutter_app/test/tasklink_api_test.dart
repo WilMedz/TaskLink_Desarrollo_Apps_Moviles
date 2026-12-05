@@ -203,6 +203,81 @@ void main() {
     expect(refreshes, [false]);
   });
 
+  test('actualiza cuentas administrativas por PUT con motivo', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'PUT');
+        expect(request.url.path, '/api/admin/accounts/uid-123');
+        expect(request.headers['Authorization'], 'Bearer token');
+        expect(jsonDecode(request.body), {
+          'fullName': 'Ana Pérez',
+          'role': 'DOCENTE',
+          'active': true,
+          'reason': 'Corrección de rol',
+        });
+        return jsonResponse({'uid': 'uid-123', 'rol': 'DOCENTE'});
+      }),
+    );
+
+    expect(
+      await api.updateAdminAccount(
+        'uid-123',
+        (_) async => 'token',
+        fullName: 'Ana Pérez',
+        role: 'DOCENTE',
+        active: true,
+        reason: 'Corrección de rol',
+      ),
+      {'uid': 'uid-123', 'rol': 'DOCENTE'},
+    );
+  });
+
+  test('elimina cuentas administrativas por DELETE con motivo', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'DELETE');
+        expect(request.url.path, '/api/admin/accounts/uid-123');
+        expect(request.headers['Authorization'], 'Bearer token');
+        expect(jsonDecode(request.body), {'reason': 'Cuenta duplicada'});
+        return http.Response('', 204);
+      }),
+    );
+
+    expect(
+      await api.deleteAdminAccount(
+        'uid-123',
+        (_) async => 'token',
+        reason: 'Cuenta duplicada',
+      ),
+      isNull,
+    );
+  });
+
+  test('muestra el detalle del backend al rechazar una eliminación', () async {
+    final api = apiWith(
+      MockClient(
+        (_) async => jsonResponse({
+          'detail': 'No se puede eliminar la cuenta porque tiene información académica vinculada.',
+        }, 409),
+      ),
+    );
+
+    await expectLater(
+      api.deleteAdminAccount(
+        'uid-123',
+        (_) async => 'token',
+        reason: 'Solicitud de baja',
+      ),
+      throwsA(
+        isA<TaskLinkException>().having(
+          (error) => error.message,
+          'message',
+          'No se puede eliminar la cuenta porque tiene información académica vinculada.',
+        ),
+      ),
+    );
+  });
+
   test('envía la fecha ISO como parámetro al consultar asistencia', () async {
     final api = apiWith(
       MockClient((request) async {

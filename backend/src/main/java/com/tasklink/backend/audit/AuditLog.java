@@ -15,7 +15,7 @@ public class AuditLog {
 
     public enum Action { EDITAR, ELIMINAR }
 
-    public enum EntityType { TASK_SUBMISSION, ATTENDANCE_RECORD, INCIDENT_RECORD }
+    public enum EntityType { TASK_SUBMISSION, ATTENDANCE_RECORD, INCIDENT_RECORD, USER_ACCOUNT }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,8 +39,11 @@ public class AuditLog {
     @Column(name = "entity_type", nullable = false, length = 24, updatable = false)
     private EntityType entityType;
 
-    @Column(name = "entity_id", nullable = false, updatable = false)
-    private long entityId;
+    @Column(name = "entity_id", updatable = false)
+    private Long entityId;
+
+    @Column(name = "entity_uid", length = 128, updatable = false)
+    private String entityUid;
 
     @Column(nullable = false, length = 1000, updatable = false)
     private String reason;
@@ -53,7 +56,28 @@ public class AuditLog {
     public AuditLog(
             String actorUid, AccountRole actorRole, Action action, EntityType entityType, long entityId, String reason
     ) {
-        if (actorUid == null || actorUid.isBlank() || actorUid.length() > 128 || entityId <= 0) {
+        this(actorUid, actorRole, action, entityType, entityId, null, reason);
+    }
+
+    public AuditLog(
+            String actorUid, AccountRole actorRole, Action action, EntityType entityType, String entityUid, String reason
+    ) {
+        this(actorUid, actorRole, action, entityType, null, entityUid, reason);
+    }
+
+    private AuditLog(
+            String actorUid,
+            AccountRole actorRole,
+            Action action,
+            EntityType entityType,
+            Long entityId,
+            String entityUid,
+            String reason
+    ) {
+        if (actorUid == null || actorUid.isBlank() || actorUid.length() > 128
+                || (entityId == null && (entityUid == null || entityUid.isBlank() || entityUid.length() > 128))
+                || (entityId != null && entityId <= 0)
+                || (entityId != null && entityUid != null)) {
             throw new IllegalArgumentException("La auditoría requiere un usuario y una entidad válida.");
         }
         String normalized = reason == null ? "" : reason.strip();
@@ -65,6 +89,7 @@ public class AuditLog {
         this.action = Objects.requireNonNull(action);
         this.entityType = Objects.requireNonNull(entityType);
         this.entityId = entityId;
+        this.entityUid = entityUid;
         this.reason = normalized;
         this.recordedAt = Instant.now();
     }
@@ -74,7 +99,8 @@ public class AuditLog {
     public AccountRole getActorRole() { return actorRole; }
     public Action getAction() { return action; }
     public EntityType getEntityType() { return entityType; }
-    public long getEntityId() { return entityId; }
+    public Long getEntityId() { return entityId; }
+    public String getEntityUid() { return entityUid; }
     public String getReason() { return reason; }
     public Instant getRecordedAt() { return recordedAt; }
 }

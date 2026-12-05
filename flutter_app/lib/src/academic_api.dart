@@ -20,6 +20,24 @@ class AcademicApi {
   Future<Object?> write(String method, String path, [Json? body]) =>
       _api.json(method, path, _token, body: body);
 
+  Future<Object?> updateAdminAccount(
+    String uid, {
+    required String fullName,
+    required String role,
+    required bool active,
+    required String reason,
+  }) => _api.updateAdminAccount(
+    uid,
+    _token,
+    fullName: fullName,
+    role: role,
+    active: active,
+    reason: reason,
+  );
+
+  Future<Object?> deleteAdminAccount(String uid, {required String reason}) =>
+      _api.deleteAdminAccount(uid, _token, reason: reason);
+
   Future<Object?> upload(
     String path,
     UploadFile file, {

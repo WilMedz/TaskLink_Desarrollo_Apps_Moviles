@@ -95,6 +95,36 @@ class TaskLinkApi {
     return _decode(response);
   }
 
+  Future<Object?> updateAdminAccount(
+    String uid,
+    TokenProvider token, {
+    required String fullName,
+    required String role,
+    required bool active,
+    required String reason,
+  }) => json(
+    'PUT',
+    'admin/accounts/${Uri.encodeComponent(uid)}',
+    token,
+    body: {
+      'fullName': fullName,
+      'role': role,
+      'active': active,
+      'reason': reason,
+    },
+  );
+
+  Future<Object?> deleteAdminAccount(
+    String uid,
+    TokenProvider token, {
+    required String reason,
+  }) => json(
+    'DELETE',
+    'admin/accounts/${Uri.encodeComponent(uid)}',
+    token,
+    body: {'reason': reason},
+  );
+
   Future<Object?> upload(
     String path,
     TokenProvider token,
@@ -168,16 +198,17 @@ class TaskLinkApi {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response;
       }
-      final message = switch (response.statusCode) {
-        401 => 'Vuelve a iniciar sesión.',
-        403 => 'Tu cuenta no tiene permiso para realizar esta operación.',
-        404 => 'El registro solicitado ya no está disponible.',
-        409 =>
-          'Ya existe un registro o su estado cambió. Actualiza la pantalla.',
-        413 => 'El archivo supera el tamaño permitido.',
-        503 => 'El servicio todavía no está configurado o está temporalmente indisponible.',
-        _ => 'El servidor no pudo completar la operación.',
-      };
+      final message =
+          _serverError(response) ??
+          switch (response.statusCode) {
+            401 => 'Vuelve a iniciar sesión.',
+            403 => 'Tu cuenta no tiene permiso para realizar esta operación.',
+            404 => 'El registro solicitado ya no está disponible.',
+            409 => 'Ya existe un registro o su estado cambió. Actualiza la pantalla.',
+            413 => 'El archivo supera el tamaño permitido.',
+            503 => 'El servicio todavía no está configurado o está temporalmente indisponible.',
+            _ => 'El servidor no pudo completar la operación.',
+          };
       throw TaskLinkException(message, statusCode: response.statusCode);
     } on http.ClientException {
       throw const TaskLinkException('No se pudo conectar con el servidor.');
@@ -195,6 +226,22 @@ class TaskLinkApi {
     } on FormatException {
       throw _invalidResponse;
     }
+  }
+
+  String? _serverError(http.Response response) {
+    if (response.bodyBytes.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail'] ?? decoded['message'];
+        if (detail is String && detail.trim().isNotEmpty) {
+          return detail.trim();
+        }
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   static const _invalidResponse = TaskLinkException(

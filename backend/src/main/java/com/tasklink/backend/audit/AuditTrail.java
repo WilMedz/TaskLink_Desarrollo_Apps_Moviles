@@ -27,4 +27,9 @@ public class AuditTrail {
     public void record(UserAccount actor, AuditLog.Action action, AuditLog.EntityType type, long id, String reason) {
         audits.save(new AuditLog(actor.getUid(), actor.getRole(), action, type, id, requireReason(reason)));
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(UserAccount actor, AuditLog.Action action, AuditLog.EntityType type, String uid, String reason) {
+        audits.save(new AuditLog(actor.getUid(), actor.getRole(), action, type, uid, requireReason(reason)));
+    }
 }

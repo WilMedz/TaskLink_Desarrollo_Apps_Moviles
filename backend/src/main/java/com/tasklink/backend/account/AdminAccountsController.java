@@ -1,7 +1,9 @@
 package com.tasklink.backend.account;
 
+import com.tasklink.backend.audit.AuditReason;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Email;
@@ -18,10 +20,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -85,7 +88,7 @@ public class AdminAccountsController {
         return toResponse(provisioning.create(jwt, request.email(), request.password(), request.displayName(), request.rol()));
     }
 
-    @PutMapping("/{uid}")
+    @RequestMapping(path = "/{uid}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     public AccountResponse update(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String uid,
@@ -96,10 +99,21 @@ public class AdminAccountsController {
                 uid,
                 request.rol(),
                 request.active(),
-                request.displayName()
+                request.displayName(),
+                request.reason()
         );
 
         return toResponse(account);
+    }
+
+    @DeleteMapping("/{uid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String uid,
+            @Valid @RequestBody AuditReason request
+    ) {
+        managementService.deleteAccount(jwt, uid, request.reason());
     }
 
     private AccountResponse toResponse(UserAccount account) {
@@ -120,9 +134,12 @@ public class AdminAccountsController {
     ) {}
 
     public record UpdateAccountRequest(
+            @JsonAlias("role")
             @NotNull AccountRole rol,
             @NotNull Boolean active,
-            @Size(max = 120) String displayName
+            @JsonAlias("fullName")
+            @Size(max = 120) String displayName,
+            @Size(max = 1000) String reason
     ) {
     }
 

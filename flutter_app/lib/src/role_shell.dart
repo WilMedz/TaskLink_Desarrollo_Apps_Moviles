@@ -80,8 +80,9 @@ class _RoleShellState extends State<RoleShell> {
     if (!mounted || !_push.belongsToSession(message)) return;
     final kind = message.data['kind'];
     final destination = switch (widget.profile.role) {
-      AppRole.tutor when kind == 'GUARDIAN_NOTICE' || kind == 'INCIDENT' => 1,
-      AppRole.teacher when kind == 'JUSTIFICATION_SUBMITTED' => 2,
+      AppRole.student when kind == 'TASK_PUBLISHED' || kind == 'TASK_GRADED' =>
+        1,
+      AppRole.tutor when kind == 'GUARDIAN_NOTICE' => 1,
       _ => 0,
     };
     if (Navigator.of(context).canPop()) {

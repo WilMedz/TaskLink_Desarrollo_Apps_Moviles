@@ -6,6 +6,7 @@ import com.tasklink.backend.account.UserAccountRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -140,6 +141,36 @@ public class TaskSubmissionService {
 
     @Transactional(readOnly = true)
     public SubmissionDetail getOwnSubmission(Jwt jwt, long taskId) {
+        TaskSubmission submission = ownSubmission(jwt, taskId);
+        TaskSubmissionAttachment attachment = attachments.findById(submission.getId())
+                .orElse(null);
+        String fileName = attachment == null ? null : attachment.getFileName();
+        Long fileSize = attachment == null ? null : (long) attachment.getContent().length;
+        String fileType = attachment == null ? null : fileType(fileName);
+
+        return new SubmissionDetail(
+                submission.getComment(),
+                submission.getSubmittedAt(),
+                submission.getStatus(),
+                fileName,
+                fileSize,
+                fileType,
+                submission.getGrade(),
+                submission.getFeedback()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public Attachment getOwnAttachment(Jwt jwt, long taskId) {
+        TaskSubmission submission = ownSubmission(jwt, taskId);
+        TaskSubmissionAttachment attachment = attachments.findById(submission.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "La entrega no tiene un adjunto."
+                ));
+        return new Attachment(attachment.getFileName(), attachment.getContent());
+    }
+
+    private TaskSubmission ownSubmission(Jwt jwt, long taskId) {
         if (!Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
             throw accessDenied();
         }
@@ -149,23 +180,18 @@ public class TaskSubmissionService {
                         && account.getRole() == AccountRole.ESTUDIANTE)
                 .orElseThrow(TaskSubmissionService::accessDenied);
 
-        TaskSubmission submission = submissions
-                .findByTask_IdAndStudent_Uid(taskId, student.getUid())
+        return submissions.findByTask_IdAndStudent_Uid(taskId, student.getUid())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "No hay una entrega registrada para esta tarea."
                 ));
+    }
 
-        String fileName = attachments.findFileNameBySubmissionId(submission.getId())
-                .orElse(null);
-
-        return new SubmissionDetail(
-                submission.getComment(),
-                submission.getSubmittedAt(),
-                submission.getStatus(),
-                fileName,
-                submission.getGrade(),
-                submission.getFeedback()
-        );
+    private static String fileType(String fileName) {
+        int extension = fileName.lastIndexOf('.');
+        if (extension < 0 || extension == fileName.length() - 1) {
+            return "Archivo";
+        }
+        return fileName.substring(extension + 1).toUpperCase(Locale.ROOT);
     }
 
     public record SubmissionDetail(
@@ -173,9 +199,13 @@ public class TaskSubmissionService {
             Instant submittedAt,
             TaskSubmission.Status status,
             String attachmentName,
+            Long attachmentSizeBytes,
+            String attachmentType,
             Integer grade,
             String feedback
     ) {}
+
+    public record Attachment(String filename, byte[] bytes) {}
 
 
 }

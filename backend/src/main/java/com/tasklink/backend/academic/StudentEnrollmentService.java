@@ -5,6 +5,7 @@ import java.util.List;
 import com.tasklink.backend.account.AccountRole;
 import com.tasklink.backend.account.UserAccount;
 import com.tasklink.backend.account.UserAccountRepository;
+import com.tasklink.backend.security.AcademicAccess;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -17,15 +18,18 @@ public class StudentEnrollmentService {
     private final StudentEnrollmentRepository enrollments;
     private final UserAccountRepository accounts;
     private final SchoolSectionRepository sections;
+    private final AcademicAccess access;
 
     public StudentEnrollmentService(
             StudentEnrollmentRepository enrollments,
             UserAccountRepository accounts,
-            SchoolSectionRepository sections
+            SchoolSectionRepository sections,
+            AcademicAccess access
     ) {
         this.enrollments = enrollments;
         this.accounts = accounts;
         this.sections = sections;
+        this.access = access;
     }
 
     @Transactional
@@ -83,5 +87,13 @@ public class StudentEnrollmentService {
         }
 
         return enrollments.findSectionsByStudentUid(studentUid);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentEnrollment> listForTeacherAssignment(Jwt jwt, long assignmentId) {
+        var assignment = access.ownedAssignment(jwt, assignmentId);
+        return enrollments.findBySection_IdAndStudent_RoleAndStudent_ActiveTrueOrderByIdAsc(
+                assignment.getSection().getId(), AccountRole.ESTUDIANTE
+        );
     }
 }

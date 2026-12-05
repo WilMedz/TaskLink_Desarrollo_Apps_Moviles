@@ -86,13 +86,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/teacher/tasks/*/submissions/*/grade").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/student/tasks").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/student/tasks/*/submissions").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/student/tasks/*/submission").authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/student/tasks/*/submission",
+                                "/api/student/tasks/*/submission/attachment"
+                        ).authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/admin/guardian-links", "/api/admin/incidents",
                                 "/api/admin/audit-logs", "/api/admin/dashboard",
                                 "/api/tutor/students", "/api/tutor/notices", "/api/tutor/students/*/attendance",
                                 "/api/tutor/students/*/incidents", "/api/tutor/students/*/dashboard",
                                 "/api/student/attendance", "/api/student/grades", "/api/student/materials",
                                 "/api/student/materials/*/download",
+                                "/api/teacher/teaching-assignments/*/students",
                                 "/api/teacher/teaching-assignments/*/attendance",
                                 "/api/teacher/teaching-assignments/*/incidents",
                                 "/api/teacher/teaching-assignments/*/justifications",

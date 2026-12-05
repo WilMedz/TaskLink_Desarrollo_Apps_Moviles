@@ -22,6 +22,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import org.springframework.http.MediaType;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -174,11 +176,32 @@ class StudentTasksAccessTest {
                 .andExpect(jsonPath("$.comment").value("Adjunto mi actividad."))
                 .andExpect(jsonPath("$.submittedAt").exists())
                 .andExpect(jsonPath("$.status").value("ENTREGADA"))
-                .andExpect(jsonPath("$.attachmentName").value("actividad.pdf"));
+                .andExpect(jsonPath("$.attachmentName").value("actividad.pdf"))
+                .andExpect(jsonPath("$.attachmentSizeBytes").value(4))
+                .andExpect(jsonPath("$.attachmentType").value("PDF"));
+
+        mvc.perform(get(URL + "/{taskId}/submission/attachment", taskIdB)
+                        .with(account(STUDENT, true)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        "Content-Disposition",
+                        org.hamcrest.Matchers.containsString("actividad.pdf")
+                ))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().bytes(content));
 
         mvc.perform(get(URL + "/{taskId}/submission", taskIdB)
                         .with(account(UNENROLLED, true)))
                 .andExpect(status().isNotFound());
+        mvc.perform(get(URL + "/{taskId}/submission/attachment", taskIdB)
+                        .with(account(UNENROLLED, true)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(URL + "/{taskId}/submission/attachment", taskIdB)
+                        .with(account(STUDENT, false)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(URL + "/{taskId}/submission/attachment", taskIdB)
+                        .with(account(TEACHER, true)))
+                .andExpect(status().isForbidden());
     }
 
 

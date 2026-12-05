@@ -1,11 +1,13 @@
 package com.tasklink.backend.academic;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -15,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,8 +56,32 @@ class DemoAcademicDataTest {
         mvc.perform(get("/api/teacher/assignments").with(account("demo-test-teacher")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].courseName").value(COURSE));
+        Long assignmentId = assignments.findAll().getFirst().getId();
+        mvc.perform(get("/api/teacher/teaching-assignments/{assignmentId}/students", assignmentId)
+                        .with(account("demo-test-teacher")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].studentUid").value("demo-test-student"))
+                .andExpect(jsonPath("$[0].displayName").value("Lucía Torres (prueba)"));
+        String attendanceUrl = "/api/teacher/teaching-assignments/" + assignmentId + "/attendance";
+        String date = LocalDate.now().toString();
+        mvc.perform(get(attendanceUrl).param("date", date).with(account("demo-test-teacher")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post(attendanceUrl)
+                        .with(account("demo-test-teacher"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"studentUid":"demo-test-student","date":"%s","status":"PRESENTE"}
+                                """.formatted(date)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.studentUid").value("demo-test-student"))
+                .andExpect(jsonPath("$.date").value(date));
+        mvc.perform(get(attendanceUrl).param("date", date).with(account("demo-test-teacher")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/teacher/tasks")
-                        .param("assignmentId", assignments.findAll().getFirst().getId().toString())
+                        .param("assignmentId", assignmentId.toString())
                         .with(account("demo-test-teacher")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Investigar el ciclo del agua (prueba)"));

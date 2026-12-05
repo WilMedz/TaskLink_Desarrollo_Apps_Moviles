@@ -7,6 +7,8 @@ import com.tasklink.backend.academic.Course;
 import com.tasklink.backend.academic.CourseRepository;
 import com.tasklink.backend.academic.SchoolSection;
 import com.tasklink.backend.academic.SchoolSectionRepository;
+import com.tasklink.backend.academic.StudentEnrollment;
+import com.tasklink.backend.academic.StudentEnrollmentRepository;
 import com.tasklink.backend.academic.TeachingAssignmentService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +36,8 @@ class TeacherAssignmentsAccessTest {
     private static final String SIN_ASIGNACIONES = "test-mis-cursos-vacio";
     private static final String INACTIVO = "test-mis-cursos-inactivo";
     private static final String ESTUDIANTE = "test-mis-cursos-estudiante";
+    private static final String ASSIGNMENT_STUDENTS =
+            "/api/teacher/teaching-assignments/{assignmentId}/students";
 
     @Autowired
     private MockMvc mvc;
@@ -50,12 +54,19 @@ class TeacherAssignmentsAccessTest {
     @Autowired
     private TeachingAssignmentService assignments;
 
+    @Autowired
+    private StudentEnrollmentRepository enrollments;
+
+    private Long sectionBAssignmentId;
+
     @BeforeEach
     void prepareData() {
         accounts.saveAndFlush(new UserAccount(DOCENTE_A, AccountRole.DOCENTE));
         accounts.saveAndFlush(new UserAccount(DOCENTE_B, AccountRole.DOCENTE));
         accounts.saveAndFlush(new UserAccount(SIN_ASIGNACIONES, AccountRole.DOCENTE));
-        accounts.saveAndFlush(new UserAccount(ESTUDIANTE, AccountRole.ESTUDIANTE));
+        UserAccount student = new UserAccount(ESTUDIANTE, AccountRole.ESTUDIANTE);
+        student.setDisplayName("Estudiante de prueba");
+        accounts.saveAndFlush(student);
 
         UserAccount inactive = new UserAccount(INACTIVO, AccountRole.DOCENTE);
         inactive.setActive(false);
@@ -71,7 +82,10 @@ class TeacherAssignmentsAccessTest {
         );
 
         assignments.create(DOCENTE_A, math.getId(), sectionA.getId());
-        assignments.create(DOCENTE_B, science.getId(), sectionB.getId());
+        sectionBAssignmentId = assignments.create(
+                DOCENTE_B, science.getId(), sectionB.getId()
+        ).getId();
+        enrollments.saveAndFlush(new StudentEnrollment(student, sectionB));
     }
 
     @Test
@@ -116,6 +130,28 @@ class TeacherAssignmentsAccessTest {
     void requestWithoutAuthenticationReceives401() throws Exception {
         mvc.perform(get(URL))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void teacherCanListOnlyStudentsInTheirOwnedAssignment() throws Exception {
+        mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
+                        .with(account(DOCENTE_B, true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].studentUid").value(ESTUDIANTE))
+                .andExpect(jsonPath("$[0].displayName").value("Estudiante de prueba"));
+
+        mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
+                        .with(account(DOCENTE_A, true)))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
+                        .with(account(DOCENTE_B, false)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
+                        .with(account(ESTUDIANTE, true)))
+                .andExpect(status().isForbidden());
     }
 
     private static RequestPostProcessor account(String uid, boolean emailVerified) {

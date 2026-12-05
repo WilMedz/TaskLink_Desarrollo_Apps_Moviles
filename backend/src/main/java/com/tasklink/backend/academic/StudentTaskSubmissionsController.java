@@ -1,5 +1,9 @@
 package com.tasklink.backend.academic;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -57,5 +61,21 @@ public class StudentTaskSubmissionsController {
             @PathVariable("taskId") long taskId
     ) {
         return submissions.getOwnSubmission(jwt, taskId);
+    }
+
+    @GetMapping("/api/student/tasks/{taskId}/submission/attachment")
+    public ResponseEntity<byte[]> downloadOwnAttachment(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("taskId") long taskId
+    ) {
+        var attachment = submissions.getOwnAttachment(jwt, taskId);
+        var disposition = ContentDisposition.attachment()
+                .filename(attachment.filename(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(attachment.bytes());
     }
 }

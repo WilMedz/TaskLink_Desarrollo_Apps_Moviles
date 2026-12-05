@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class BrandAssets {
-  static const horizontal = 'assets/branding/tasklink_horizontal.png.png';
-  static const icon = 'assets/branding/tasklink_icon.png.png';
-  static const vertical = 'assets/branding/tasklink_vertical.png.png';
+  static const horizontal = 'assets/branding/tasklink_horizontal.png';
+  static const icon = 'assets/branding/tasklink_icon.png';
+  static const vertical = 'assets/branding/tasklink_vertical.png';
   static const institution = 'Institución Educativa Rey Josías';
 }
 

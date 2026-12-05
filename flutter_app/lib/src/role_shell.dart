@@ -8,6 +8,7 @@ import 'academic_widgets.dart';
 import 'map_page.dart';
 import 'design_system/app_theme.dart';
 import 'design_system/components.dart';
+import 'design_system/brand_artwork.dart';
 import 'models.dart';
 import 'push_session.dart';
 import 'roles/admin_pages.dart';
@@ -465,10 +466,25 @@ class _ProfilePageState extends State<_ProfilePage> {
         label: const Text('Activar notificaciones'),
       ),
       const SectionHeading('Sesión y aplicación'),
-      const RecordCard(
-        'TaskLink',
-        lines: ['Institución Educativa Rey Josías'],
-        icon: Icons.school_outlined,
+      ActionRow(
+        'Acerca de TaskLink',
+        icon: Icons.info_outline,
+        onTap: () => openScreen(
+          context,
+          'Acerca de TaskLink',
+          const ColoredBox(
+            color: AppColors.brandPaper,
+            child: PageBody([
+              Center(child: BrandArtwork.vertical(height: 280)),
+              Center(
+                child: Text(
+                  BrandAssets.institution,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ]),
+          ),
+        ),
       ),
       if (_working) const LinearProgressIndicator(),
       TextButton.icon(

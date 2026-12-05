@@ -1,24 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'brand_artwork.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
-    decoration: BoxDecoration(
-      color: AppColors.blue,
-      borderRadius: BorderRadius.circular(AppRadius.control),
-    ),
-    child: const Icon(
-      Icons.auto_stories_outlined,
-      color: Colors.white,
-      size: 24,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      const BrandArtwork.icon(height: 44, decorative: true);
 }
 
 class SectionHeading extends StatelessWidget {

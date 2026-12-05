@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
-  static const navy = Color(0xFF142B53);
-  static const blue = Color(0xFF164BBD);
-  static const accent = Color(0xFF3B82F6);
+  static const navy = Color(0xFF06234F);
+  static const blue = Color(0xFF005BEA);
+  static const accent = Color(0xFF1495E8);
+  static const brandPaper = Color(0xFFFDFDFE);
   static const canvas = Color(0xFFF1F5F9);
   static const ink = Color(0xFF172033);
-  static const muted = Color(0xFF526278);
+  static const muted = Color(0xFF59697F);
   static const line = Color(0xFFE2E8F0);
-  static const tint = Color(0xFFEAF1FF);
-  static const green = Color(0xFF15803D);
+  static const tint = Color(0xFFEAF3FF);
+  static const green = Color(0xFF087451);
   static const amber = Color(0xFF92400E);
   static const red = Color(0xFFB91C1C);
 }

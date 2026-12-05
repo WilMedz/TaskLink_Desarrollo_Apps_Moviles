@@ -1,0 +1,31 @@
+services:
+  database:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tasklink
+      POSTGRES_USER: tasklink
+      POSTGRES_PASSWORD: ${TASKLINK_DB_PASSWORD:?TASKLINK_DB_PASSWORD requerida}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tasklink", "-d", "tasklink"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TASKLINK_DATABASE_URL: jdbc:postgresql://database:5432/tasklink
+      TASKLINK_DB_USER: tasklink
+      TASKLINK_DB_PASSWORD: ${TASKLINK_DB_PASSWORD:?TASKLINK_DB_PASSWORD requerida}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID requerido}
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  database:

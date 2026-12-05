@@ -122,7 +122,11 @@ class _RoleShellState extends State<RoleShell> {
             Icons.home_outlined,
             () => StudentHome(api, widget.profile),
           ),
-          ('Tareas', Icons.assignment_outlined, () => StudentTasks(api)),
+          (
+            'Tareas',
+            Icons.assignment_outlined,
+            () => StudentTasks(api, widget.profile),
+          ),
           (
             'Cursos y Material',
             Icons.folder_outlined,

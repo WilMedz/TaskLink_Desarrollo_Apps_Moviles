@@ -59,7 +59,7 @@ class StudentHome extends StatelessWidget {
         );
 
         return PageBody([
-          CacheStatusCard(data.schedule),
+          CacheStatusCard(data.schedule, onRefresh: reload),
 
           if (!data.partial) ...[
             FilledButton.tonalIcon(
@@ -105,81 +105,134 @@ class StudentHome extends StatelessWidget {
       });
 }
 
-class StudentTasks extends StatelessWidget {
-  const StudentTasks(this.api, {super.key});
+class StudentTasks extends StatefulWidget {
+  const StudentTasks(this.api, this.profile, {super.key});
   final AcademicApi api;
+  final AccessProfile profile;
+
+  @override
+  State<StudentTasks> createState() => _StudentTasksState();
+}
+
+class _StudentTasksState extends State<StudentTasks> {
+  final _search = TextEditingController();
+  TaskState? _filter;
+
+  AcademicApi get api => widget.api;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => DataPanel(
-    api.studentTasks,
-    (context, tasks, reload) => PageBody([
-      if (tasks.isEmpty)
-        const EmptyPanel('Todavía no tienes tareas publicadas.'),
-      for (final task in tasks)
-        _taskCard(
-          context,
-          task,
-          DateTime.now(),
-          actions: [
-            if (task.submissionStatus == null && !task.graded)
-              TextButton(
-                onPressed: () => editRecord(
-                  context,
-                  'Entregar tarea',
-                  const [
-                    InputField(
-                      'comment',
-                      'Comentario de entrega',
-                      max: 1000,
-                      required: false,
-                    ),
-                  ],
-                  (values, file) {
-                    final comment = values['comment'] as String? ?? '';
-                    final path = 'student/tasks/${task.id}/submissions';
-                    return file == null
-                        ? api.write('POST', path, {'comment': comment})
-                        : api.upload(
-                            path,
-                            file,
-                            part: 'attachment',
-                            fields: {'comment': comment},
-                          );
-                  },
-                  reload: reload,
-                  attach: true,
-                  submit: 'Entregar',
-                ),
-                child: const Text('Entregar'),
-              )
-            else
-              TextButton(
-                onPressed: () => openScreen(
-                  context,
-                  'Detalle de entrega',
-                  DataPanel(
-                    () => api.get('student/tasks/${task.id}/submission'),
-                    (context, row, reload) => PageBody([
-                      RecordCard(
-                        task.title,
-                        lines: [
-                          'Enviada: ${localTimestamp(row['submittedAt'])}',
-                          if (row['attachmentName'] != null)
-                            'Adjunto: ${label(row, 'attachmentName')}',
-                          if (row['grade'] != null)
-                            'Nota: ${label(row, 'grade')}/20',
-                          label(row, 'feedback', ''),
-                          label(row, 'comment', ''),
-                        ],
-                      ),
-                    ], refresh: reload),
-                  ),
-                ),
-                child: const Text('Ver entrega'),
+    AcademicRepository(api: api, profile: widget.profile).loadTasks,
+    (context, data, reload) {
+      final today = DateTime.now();
+      final query = _search.text.trim().toLowerCase();
+      final tasks = data.items.map(StudentTask.fromJson).where((task) {
+        return (_filter == null || task.stateOn(today) == _filter) &&
+            (task.title.toLowerCase().contains(query) ||
+                task.courseName.toLowerCase().contains(query));
+      }).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      return PageBody([
+        CacheStatusCard(data, onRefresh: reload),
+        TextField(
+          controller: _search,
+          decoration: const InputDecoration(
+            labelText: 'Buscar por tarea o curso',
+            prefixIcon: Icon(Icons.search),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Todas'),
+              selected: _filter == null,
+              onSelected: (_) => setState(() => _filter = null),
+            ),
+            for (final state in TaskState.values)
+              ChoiceChip(
+                label: Text(state.label),
+                selected: _filter == state,
+                onSelected: (_) => setState(() => _filter = state),
               ),
           ],
         ),
-    ], refresh: reload),
+        if (tasks.isEmpty)
+          const EmptyPanel('No hay tareas que coincidan con la consulta.'),
+        for (final task in tasks)
+          _taskCard(
+            context,
+            task,
+            DateTime.now(),
+            actions: [
+              if (data.fromCache)
+                const Text('Consulta sin conexión')
+              else if (task.submissionStatus == null && !task.graded)
+                TextButton(
+                  onPressed: () => editRecord(
+                    context,
+                    'Entregar tarea',
+                    const [
+                      InputField(
+                        'comment',
+                        'Comentario de entrega',
+                        max: 1000,
+                        required: false,
+                      ),
+                    ],
+                    (values, file) {
+                      final comment = values['comment'] as String? ?? '';
+                      final path = 'student/tasks/${task.id}/submissions';
+                      return file == null
+                          ? api.write('POST', path, {'comment': comment})
+                          : api.upload(
+                              path,
+                              file,
+                              part: 'attachment',
+                              fields: {'comment': comment},
+                            );
+                    },
+                    reload: reload,
+                    attach: true,
+                    submit: 'Entregar',
+                  ),
+                  child: const Text('Entregar'),
+                )
+              else
+                TextButton(
+                  onPressed: () => openScreen(
+                    context,
+                    'Detalle de entrega',
+                    DataPanel(
+                      () => api.get('student/tasks/${task.id}/submission'),
+                      (context, row, reload) => PageBody([
+                        RecordCard(
+                          task.title,
+                          lines: [
+                            'Enviada: ${localTimestamp(row['submittedAt'])}',
+                            if (row['attachmentName'] != null)
+                              'Adjunto: ${label(row, 'attachmentName')}',
+                            if (row['grade'] != null)
+                              'Nota: ${label(row, 'grade')}/20',
+                            label(row, 'feedback', ''),
+                            label(row, 'comment', ''),
+                          ],
+                        ),
+                      ], refresh: reload),
+                    ),
+                  ),
+                  child: const Text('Ver entrega'),
+                ),
+            ],
+          ),
+      ], refresh: reload);
+    },
   );
 }
 
@@ -207,7 +260,7 @@ class StudentMaterial extends StatelessWidget {
   Widget build(BuildContext context) => DataPanel(
     _load,
     (context, data, reload) => PageBody([
-      CacheStatusCard(data.$1),
+      CacheStatusCard(data.$1, onRefresh: reload),
 
       const ListTile(title: Text('Cursos matriculados')),
 
@@ -251,9 +304,10 @@ class StudentMaterial extends StatelessWidget {
 }
 
 class CacheStatusCard extends StatelessWidget {
-  const CacheStatusCard(this.result, {super.key});
+  const CacheStatusCard(this.result, {this.onRefresh, super.key});
 
   final LocalAcademicResult result;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -264,6 +318,11 @@ class CacheStatusCard extends StatelessWidget {
           ? theme.colorScheme.tertiaryContainer
           : theme.colorScheme.secondaryContainer,
       child: ListTile(
+        trailing: IconButton(
+          onPressed: onRefresh,
+          tooltip: 'Actualizar',
+          icon: const Icon(Icons.refresh),
+        ),
         leading: Icon(
           result.fromCache
               ? Icons.cloud_off_outlined
@@ -272,7 +331,9 @@ class CacheStatusCard extends StatelessWidget {
         title: Text(
           result.fromCache
               ? 'Datos guardados sin conexión'
-              : 'Datos sincronizados',
+              : result.savedLocally
+              ? 'Datos sincronizados'
+              : 'Datos en línea · almacenamiento local no disponible',
         ),
         subtitle: Text(
           'Última actualización: '

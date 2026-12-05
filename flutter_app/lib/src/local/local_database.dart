@@ -17,7 +17,13 @@ class LocalDatabase {
 
   Future<Database>? _database;
 
-  Future<Database> get database => _database ??= _openDatabase();
+  Future<Database> get database => _database ??= _openDatabase().onError((
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    _database = null;
+    Error.throwWithStackTrace(error, stackTrace);
+  });
 
   Future<Database> _openDatabase() async {
     final directory = await getDatabasesPath();

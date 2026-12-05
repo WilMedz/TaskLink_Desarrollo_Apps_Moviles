@@ -94,11 +94,25 @@ public class GuardianService {
                 .map(GuardianService::toNotice));
     }
 
+    @Transactional(readOnly = true)
+    public List<Notice> listNoticesForTeacher(Jwt jwt, long assignmentId) {
+        access.ownedAssignment(jwt, assignmentId);
+        return notices.findByAssignment_IdOrderBySentAtDescIdDesc(assignmentId).stream()
+                .map(GuardianService::toNotice)
+                .toList();
+    }
+
     @Transactional
-    public Notice markRead(Jwt jwt, long noticeId) {
+    public Notice markRead(Jwt jwt, long noticeId, String guardianReply) {
         access.requireRole(jwt, AccountRole.TUTOR);
+        String normalizedReply = guardianReply == null ? "" : guardianReply.strip();
+        if (normalizedReply.isEmpty() || normalizedReply.length() > 2000) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La respuesta del tutor debe tener entre 1 y 2000 caracteres."
+            );
+        }
         String uid = jwt.getSubject();
-        notices.markRead(noticeId, uid, Instant.now());
+        notices.reply(noticeId, uid, normalizedReply, Instant.now());
         return notices.findForGuardianById(noticeId, uid)
                 .map(GuardianService::toNotice)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El aviso no está disponible."));
@@ -111,12 +125,16 @@ public class GuardianService {
     private static Notice toNotice(GuardianNotice notice) {
         return new Notice(
                 notice.getId(), notice.getAssignment().getId(), notice.getStudent().getUid(),
-                notice.getMessage(), notice.getSentAt(), notice.getReadAt()
+                notice.getGuardian().getUid(), notice.getMessage(), notice.getSentAt(), notice.getReadAt(),
+                notice.getGuardianReply(), notice.getRepliedAt()
         );
     }
 
     public record Link(long id, String guardianUid, String studentUid, Instant linkedAt) {}
     public record Child(String studentUid, String displayName) {}
     public record NoticeDelivery(List<Long> noticeIds) {}
-    public record Notice(long id, long assignmentId, String studentUid, String message, Instant sentAt, Instant readAt) {}
+    public record Notice(
+            long id, long assignmentId, String studentUid, String guardianUid, String message, Instant sentAt,
+            Instant readAt, String guardianReply, Instant repliedAt
+    ) {}
 }

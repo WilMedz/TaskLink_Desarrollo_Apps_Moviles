@@ -107,11 +107,16 @@ class AcademicDomainPersistenceTest {
         assertTrue(incidents.findForLinkedGuardian("other-guardian", student.getUid()).isEmpty());
 
         Instant firstRead = notice.getSentAt().plusSeconds(15).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        assertEquals(0, notices.markRead(notice.getId(), "other-guardian", firstRead));
-        assertEquals(1, notices.markRead(notice.getId(), guardian.getUid(), firstRead));
-        assertEquals(0, notices.markRead(notice.getId(), guardian.getUid(), firstRead.plusSeconds(60)));
-        assertEquals(firstRead, notices.findForGuardian(guardian.getUid(), PageRequest.ofSize(10))
-                .getContent().getFirst().getReadAt());
+        assertEquals(0, notices.reply(notice.getId(), "other-guardian", "Respuesta", firstRead));
+        assertEquals(1, notices.reply(notice.getId(), guardian.getUid(), "Respuesta", firstRead));
+        assertEquals(0, notices.reply(
+                notice.getId(), guardian.getUid(), "Respuesta repetida", firstRead.plusSeconds(60)
+        ));
+        var replied = notices.findForGuardian(guardian.getUid(), PageRequest.ofSize(10))
+                .getContent().getFirst();
+        assertEquals(firstRead, replied.getReadAt());
+        assertEquals(firstRead, replied.getRepliedAt());
+        assertEquals("Respuesta", replied.getGuardianReply());
 
         links.deleteById(link.getId());
         links.flush();

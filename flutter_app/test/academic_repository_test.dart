@@ -74,6 +74,46 @@ void main() {
     );
   });
 
+  test(
+    'consulta primero al servidor y sustituye los datos SQLite por los frescos',
+    () async {
+      await database.save(
+        uid: _uid,
+        role: AppRole.student.apiName,
+        key: _taskPath,
+        data: [taskJson(8, '2026-12-10')],
+      );
+      var requests = 0;
+      final remote = repository(
+        _uid,
+        MockClient((request) async {
+          requests++;
+          expect(request.method, 'GET');
+          expect(request.url.path, '/api/student/tasks');
+          return jsonResponse([
+            {
+              ...taskJson(9, '2026-12-11'),
+              'title': 'Actividad recién publicada',
+            },
+          ]);
+        }),
+      );
+
+      final result = await remote.loadTasks();
+      final cached = await database.read(
+        uid: _uid,
+        role: AppRole.student.apiName,
+        key: _taskPath,
+      );
+
+      expect(requests, 1);
+      expect(result.fromCache, isFalse);
+      expect(result.items.single['id'], 9);
+      expect(result.items.single['title'], 'Actividad recién publicada');
+      expect(rows(cached!.data).single['id'], 9);
+    },
+  );
+
   test('un 401 o 403 rechaza el acceso e invalida la caché', () async {
     for (final status in [401, 403]) {
       await database.save(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../auth_session.dart';
 import '../academic_api.dart';
 import '../academic_widgets.dart';
 import '../design_system/components.dart';
@@ -357,9 +358,83 @@ class _Catalog extends StatelessWidget {
         ),
         if (items.isEmpty) const EmptyPanel(),
         for (final row in items)
-          RecordCard(sections ? _sectionName(row) : label(row, 'name')),
+          RecordCard(
+            sections ? _sectionName(row) : label(row, 'name'),
+            actions: sections
+                ? const []
+                : [
+                    IconButton(
+                      tooltip: 'Editar curso',
+                      onPressed: () => editRecord(
+                        context,
+                        'Editar curso',
+                        [
+                          InputField(
+                            'name',
+                            'Nombre del curso',
+                            initial: row['name'],
+                          ),
+                        ],
+                        (values, _) => api.updateAdminCourse(
+                          row['id'] as int,
+                          name: values['name'] as String,
+                        ),
+                        reload: reload,
+                      ),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Eliminar curso',
+                      color: Theme.of(context).colorScheme.error,
+                      onPressed: () => _deleteCourse(
+                        context,
+                        api,
+                        row['id'] as int,
+                        label(row, 'name'),
+                        reload,
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+          ),
       ], refresh: reload),
     );
+  }
+}
+
+Future<void> _deleteCourse(
+  BuildContext context,
+  AcademicApi api,
+  int courseId,
+  String name,
+  VoidCallback reload,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Eliminar curso'),
+      content: Text(
+        '¿Eliminar "$name"? No se puede eliminar un curso vinculado a una asignación docente.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  try {
+    await api.deleteAdminCourse(courseId);
+    reload();
+    if (context.mounted) feedback(context, 'Curso eliminado.');
+  } on Exception catch (error) {
+    if (context.mounted) feedback(context, authError(error));
   }
 }
 

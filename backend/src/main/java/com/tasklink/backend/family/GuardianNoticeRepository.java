@@ -1,6 +1,7 @@
 package com.tasklink.backend.family;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,8 @@ public interface GuardianNoticeRepository extends JpaRepository<GuardianNotice, 
             """)
     Page<GuardianNotice> findForGuardian(String guardianUid, Pageable page);
 
+    List<GuardianNotice> findByAssignment_IdOrderBySentAtDescIdDesc(long assignmentId);
+
     @Query("""
             select notice from GuardianNotice notice
             where notice.id = :id and notice.guardian.uid = :guardianUid
@@ -39,8 +42,12 @@ public interface GuardianNoticeRepository extends JpaRepository<GuardianNotice, 
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-            update GuardianNotice notice set notice.readAt = :readAt
-            where notice.id = :id and notice.guardian.uid = :guardianUid and notice.readAt is null
+            update GuardianNotice notice
+            set notice.readAt = coalesce(notice.readAt, :repliedAt),
+                notice.guardianReply = coalesce(notice.guardianReply, :guardianReply),
+                notice.repliedAt = coalesce(notice.repliedAt, :repliedAt)
+            where notice.id = :id and notice.guardian.uid = :guardianUid
+              and (notice.readAt is null or notice.guardianReply is null)
               and exists (
                   select 1 from GuardianStudentLink link
                   where link.guardian = notice.guardian and link.student = notice.student
@@ -48,5 +55,5 @@ public interface GuardianNoticeRepository extends JpaRepository<GuardianNotice, 
                     and link.student.role = com.tasklink.backend.account.AccountRole.ESTUDIANTE
               )
             """)
-    int markRead(long id, String guardianUid, Instant readAt);
+    int reply(long id, String guardianUid, String guardianReply, Instant repliedAt);
 }

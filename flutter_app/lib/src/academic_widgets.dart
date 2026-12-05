@@ -376,6 +376,7 @@ class InputField {
     this.time = false,
     this.number = false,
     this.enabled = true,
+    this.multiline = false,
   });
   final String name;
   final String title;
@@ -388,9 +389,14 @@ class InputField {
   final bool time;
   final bool number;
   final bool enabled;
+  final bool multiline;
 }
 
-const reasonInput = InputField('reason', 'Motivo obligatorio', max: 1000);
+const reasonInput = InputField(
+  'reason',
+  'Motivo obligatorio (1–1000 caracteres)',
+  max: 1000,
+);
 
 Future<void> editRecord(
   BuildContext context,
@@ -584,13 +590,21 @@ class _RecordDialogState extends State<_RecordDialog> {
             : null,
       ),
       keyboardType: field.number ? TextInputType.number : TextInputType.text,
+      minLines: field.multiline ? 2 : 1,
+      maxLines: field.multiline ? 4 : 1,
       maxLength: field.max,
       onChanged: (value) => _values[field.name] = field.number
           ? int.tryParse(value)
           : (field.secret ? value : value.trim()),
       validator: (value) {
         final text = value?.trim() ?? '';
-        if (field.required && text.isEmpty) return 'Campo obligatorio.';
+        if (field.required && text.isEmpty) {
+          return field.name == 'reason'
+              ? 'El motivo es obligatorio (1–1000 caracteres).'
+              : field.name == 'guardianReply'
+              ? 'Escribe tu respuesta o comentario para el docente.'
+              : 'Campo obligatorio.';
+        }
         if (field.number && text.isNotEmpty && int.tryParse(text) == null) {
           return 'Escribe un número entero.';
         }

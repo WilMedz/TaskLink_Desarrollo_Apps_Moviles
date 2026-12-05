@@ -46,6 +46,8 @@ public class SecurityConfig {
                                 "/api/access",
                                 "/api/admin/courses"
                         ).authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/courses/*").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/courses/*").authenticated()
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/admin/accounts/**"
@@ -112,6 +114,7 @@ public class SecurityConfig {
                                 "/api/student/attendance", "/api/student/grades", "/api/student/materials",
                                 "/api/student/materials/*/download",
                                 "/api/teacher/teaching-assignments/*/students",
+                                "/api/teacher/teaching-assignments/*/guardian-notices",
                                 "/api/teacher/teaching-assignments/*/attendance",
                                 "/api/teacher/teaching-assignments/*/incidents",
                                 "/api/teacher/teaching-assignments/*/justifications",

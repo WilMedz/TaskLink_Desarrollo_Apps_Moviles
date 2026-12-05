@@ -37,6 +37,12 @@ public class GuardianNotice {
     @Column(name = "read_at")
     private Instant readAt;
 
+    @Column(name = "guardian_reply", length = 2000)
+    private String guardianReply;
+
+    @Column(name = "replied_at")
+    private Instant repliedAt;
+
     protected GuardianNotice() {}
 
     public GuardianNotice(TeachingAssignment assignment, GuardianStudentLink link, String message) {
@@ -58,4 +64,6 @@ public class GuardianNotice {
     public String getMessage() { return message; }
     public Instant getSentAt() { return sentAt; }
     public Instant getReadAt() { return readAt; }
+    public String getGuardianReply() { return guardianReply; }
+    public Instant getRepliedAt() { return repliedAt; }
 }

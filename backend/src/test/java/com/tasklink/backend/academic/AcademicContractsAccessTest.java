@@ -7,6 +7,7 @@ import com.tasklink.backend.account.UserAccountRepository;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,6 +101,31 @@ class AcademicContractsAccessTest {
     }
 
     @Test
+    void adminCanEditAndDeleteCoursesWithSafeDependencyChecks() throws Exception {
+        long assignedCourseId = assignment.getCourse().getId();
+        mvc.perform(json(put("/api/admin/courses/{courseId}", assignedCourseId).with(account(ADMIN)),
+                        "{\"name\":\"Taller actualizado\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(assignedCourseId))
+                .andExpect(jsonPath("$.name").value("Taller actualizado"));
+
+        mvc.perform(json(put("/api/admin/courses/{courseId}", assignedCourseId).with(account(TEACHER)),
+                        "{\"name\":\"Cambio no autorizado\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/courses/{courseId}", assignedCourseId).with(account(ADMIN)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "No se puede eliminar el curso porque está vinculado a una asignación docente."
+                ));
+
+        Course unused = courses.saveAndFlush(new Course("Curso sin asignaciones"));
+        mvc.perform(delete("/api/admin/courses/{courseId}", unused.getId()).with(account(ADMIN)))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/courses/{courseId}", unused.getId()).with(account(ADMIN)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void noticesAreDeliveredPerTutorAndAcknowledgementIsPrivateAndIdempotent() throws Exception {
         long link = link(GUARDIAN);
         link(SECOND_GUARDIAN);
@@ -113,24 +139,57 @@ class AcademicContractsAccessTest {
 
         var inbox = mvc.perform(get("/api/tutor/notices").with(account(GUARDIAN)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
-                .andExpect(jsonPath("$.items[0].readAt").doesNotExist()).andReturn();
+                .andExpect(jsonPath("$.items[0].readAt").doesNotExist())
+                .andExpect(jsonPath("$.items[0].guardianReply").doesNotExist()).andReturn();
         long id = id(inbox, "$.items[0].id");
         String readRoute = "/api/tutor/notices/" + id + "/read";
 
-        mvc.perform(put(readRoute).with(account(SECOND_GUARDIAN))).andExpect(status().isNotFound());
-        mvc.perform(put(readRoute).with(account(STUDENT))).andExpect(status().isForbidden());
-        var read = mvc.perform(put(readRoute).with(account(GUARDIAN))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.readAt").isString()).andReturn();
+        mvc.perform(put(readRoute).with(account(GUARDIAN)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(json(put(readRoute).with(account(GUARDIAN)), "{\"guardianReply\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La respuesta del tutor es obligatoria."));
+        mvc.perform(json(put(readRoute).with(account(SECOND_GUARDIAN)),
+                        "{\"guardianReply\":\"Recibido\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(json(put(readRoute).with(account(STUDENT)),
+                        "{\"guardianReply\":\"Recibido\"}"))
+                .andExpect(status().isForbidden());
+        var read = mvc.perform(json(put(readRoute).with(account(GUARDIAN)),
+                        "{\"guardianReply\":\"Revisaremos el aviso.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readAt").isString())
+                .andExpect(jsonPath("$.guardianReply").value("Revisaremos el aviso."))
+                .andExpect(jsonPath("$.repliedAt").isString()).andReturn();
         String firstRead = JsonPath.read(read.getResponse().getContentAsString(), "$.readAt");
-        mvc.perform(put(readRoute).with(account(GUARDIAN))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.readAt").value(firstRead));
+        String firstReplyDate = JsonPath.read(read.getResponse().getContentAsString(), "$.repliedAt");
+        mvc.perform(json(put(readRoute).with(account(GUARDIAN)),
+                        "{\"guardianReply\":\"Esta respuesta repetida no debe reemplazar la primera.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readAt").value(firstRead))
+                .andExpect(jsonPath("$.repliedAt").value(firstReplyDate))
+                .andExpect(jsonPath("$.guardianReply").value("Revisaremos el aviso."));
         mvc.perform(get("/api/tutor/notices").with(account(SECOND_GUARDIAN))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].readAt").doesNotExist());
+                .andExpect(jsonPath("$.items[0].readAt").doesNotExist())
+                .andExpect(jsonPath("$.items[0].guardianReply").doesNotExist());
+        var teacherNotices = mvc.perform(get(classRoute + "/guardian-notices").with(account(TEACHER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andReturn();
+        List<?> noticesWithReply = JsonPath.read(
+                teacherNotices.getResponse().getContentAsString(),
+                "$[?(@.guardianReply == 'Revisaremos el aviso.')]"
+        );
+        assertEquals(1, noticesWithReply.size());
+        mvc.perform(get(classRoute + "/guardian-notices").with(account(OUTSIDE_TEACHER)))
+                .andExpect(status().isNotFound());
 
         mvc.perform(delete(LINKS + "/{id}", link).with(account(ADMIN))).andExpect(status().isNoContent());
         mvc.perform(get("/api/tutor/notices").with(account(GUARDIAN))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(0));
-        mvc.perform(put(readRoute).with(account(GUARDIAN))).andExpect(status().isNotFound());
+        mvc.perform(json(put(readRoute).with(account(GUARDIAN)),
+                        "{\"guardianReply\":\"Respuesta tardía\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -138,7 +197,12 @@ class AcademicContractsAccessTest {
         long id = attendance("TARDANZA", DATE);
         String route = classRoute + "/attendance/" + id;
         mvc.perform(json(put(route).with(account(TEACHER)), "{\"status\":\"PRESENTE\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El motivo de la edición es obligatorio."));
+        mvc.perform(json(put(route).with(account(TEACHER)),
+                        "{\"status\":\"PRESENTE\",\"reason\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("El motivo de la edición es obligatorio."));
         mvc.perform(json(put(route).with(account(OUTSIDE_TEACHER)),
                         "{\"status\":\"PRESENTE\",\"reason\":\"Corrección\"}"))
                 .andExpect(status().isNotFound());
@@ -153,7 +217,8 @@ class AcademicContractsAccessTest {
                         "{\"status\":\"PRESENTE\",\"reason\":\" Marcación corregida \"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PRESENTE"));
         mvc.perform(get(classRoute + "/attendance").param("date", DATE.toString()).with(account(TEACHER)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("PRESENTE"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("PRESENTE"));
         mvc.perform(json(delete(route).with(account(TEACHER)), "{}")).andExpect(status().isBadRequest());
         mvc.perform(json(delete(route).with(account(TEACHER)), "{\"reason\":\"Registro equivocado\"}"))
                 .andExpect(status().isNoContent());

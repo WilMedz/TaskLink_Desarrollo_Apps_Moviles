@@ -47,7 +47,7 @@ La barra inferior contiene un destino **Más** en lugar de destinos separados pa
 | Rol | Destinos que aparecen en la barra inferior | Pantallas disponibles |
 |---|---|---|
 | Administrador | Inicio, Usuarios, Académico, Más | Dashboard, gestión de cuentas, catálogos, asignaciones y horarios, matrículas, vínculos tutor-alumno y auditoría |
-| Docente | Inicio, Cursos, Asistencia, Horario, Más | Dashboard, cursos asignados, tareas y entregas, materiales, avisos, asistencia e incidencias |
+| Docente | Inicio, Cursos, Asistencia, Horario, Más | Dashboard, cursos asignados, tareas y entregas, materiales, avisos enviados con respuesta del tutor, asistencia e incidencias |
 | Estudiante | Inicio, Tareas, Cursos, Más | Resumen académico, tareas, cursos/materiales, notas y tardanzas |
 | Tutor | Inicio, Avisos, Solicitudes, Más | Selección de estudiante vinculado, dashboard, avisos y justificaciones |
 
@@ -69,7 +69,8 @@ Las pantallas se definen en [admin_pages.dart](../flutter_app/lib/src/roles/admi
 2. Publica una tarea con título, descripción y fecha límite. El servidor la ofrece a los estudiantes matriculados en esa sección.
 3. Abre las entregas para consultar al estudiante, descargar el adjunto y registrar, editar o retirar una calificación con retroalimentación.
 4. En **Asistencia**, selecciona una fecha para pasar lista, registrar incidencias y revisar justificaciones. Las consultas de asistencia e incidencias envían la fecha en formato ISO `YYYY-MM-DD`.
-5. Usa **Horario** para consultar el horario docente. La gestión de materiales y avisos se encuentra dentro de la pantalla de cursos.
+5. En **Cursos**, abre **Avisos**, redacta uno para el tutor del estudiante y consulta el historial: cada aviso muestra si está pendiente o fue respondido, la respuesta y su fecha/hora.
+6. Usa **Horario** para consultar el horario docente. La gestión de materiales y avisos se encuentra dentro de la pantalla de cursos.
 
 Puntos de entrada: [teacher_pages.dart](../flutter_app/lib/src/roles/teacher_pages.dart#L86), [TeacherAttendance](../flutter_app/lib/src/roles/teacher_pages.dart#L513) y [AttendanceController.java](../backend/src/main/java/com/tasklink/backend/attendance/AttendanceController.java#L42).
 
@@ -86,7 +87,7 @@ La interfaz actual no ofrece una acción para abrir o previsualizar el adjunto d
 
 1. Selecciona uno de los estudiantes vinculados.
 2. Consulta el dashboard de asistencia, convivencia y avance académico.
-3. Abre **Avisos** y confirma su lectura cuando corresponda.
+3. Abre **Avisos**, escribe una respuesta o comentario obligatorio para el docente y pulsa **Responder y confirmar**. Puedes consultar después la respuesta registrada y la fecha de envío de tu respuesta.
 4. En **Solicitudes**, revisa ausencias y adjunta evidencia a una justificación.
 
 Las pantallas se encuentran en [tutor_pages.dart](../flutter_app/lib/src/roles/tutor_pages.dart#L63); el servidor aplica la relación tutor-estudiante en [GuardianController.java](../backend/src/main/java/com/tasklink/backend/family/GuardianController.java#L22).

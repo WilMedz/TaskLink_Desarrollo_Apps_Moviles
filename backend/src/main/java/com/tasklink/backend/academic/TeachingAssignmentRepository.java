@@ -65,6 +65,8 @@ public interface TeachingAssignmentRepository
             SchoolSection section
     );
 
+    boolean existsByCourse_Id(Long courseId);
+
     @Query("""
     select assignment
     from TeachingAssignment assignment

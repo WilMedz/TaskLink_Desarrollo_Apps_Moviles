@@ -478,11 +478,10 @@ class _TeacherNotice extends StatelessWidget {
   final String path;
   @override
   Widget build(BuildContext context) => DataPanel(
-    () => api.list('$path/students'),
-    (context, students, reload) => PageBody([
-      if (students.isEmpty)
-        const EmptyPanel('No hay estudiantes matriculados.'),
-      if (students.isNotEmpty)
+    () => (api.list('$path/students'), api.list('$path/guardian-notices')).wait,
+    (context, data, reload) => PageBody([
+      if (data.$1.isEmpty) const EmptyPanel('No hay estudiantes matriculados.'),
+      if (data.$1.isNotEmpty)
         FilledButton(
           onPressed: () => editRecord(
             context,
@@ -491,7 +490,7 @@ class _TeacherNotice extends StatelessWidget {
               InputField(
                 'studentUid',
                 'Estudiante',
-                options: accountOptions(students, 'studentUid'),
+                options: accountOptions(data.$1, 'studentUid'),
               ),
               const InputField('message', 'Mensaje para su tutor', max: 1000),
             ],
@@ -499,6 +498,41 @@ class _TeacherNotice extends StatelessWidget {
             submit: 'Enviar',
           ),
           child: const Text('Redactar aviso'),
+        ),
+      const SectionHeading('Avisos enviados'),
+      if (data.$2.isEmpty)
+        const EmptyPanel('Aún no se han enviado avisos a los tutores.'),
+      for (final row in data.$2)
+        RecordCard(
+          accountName(
+            data.$1
+                    .where(
+                      (student) => student['studentUid'] == row['studentUid'],
+                    )
+                    .firstOrNull ??
+                {'studentUid': row['studentUid']},
+          ),
+          status: StatusLabel(
+            row['guardianReply'] != null
+                ? 'Respondido por tutor'
+                : row['readAt'] != null
+                ? 'Leído, sin respuesta'
+                : 'Pendiente',
+            color: row['guardianReply'] != null
+                ? AppColors.green
+                : row['readAt'] != null
+                ? AppColors.amber
+                : AppColors.blue,
+          ),
+          lines: [
+            'Tutor: ${label(row, 'guardianUid')}',
+            label(row, 'message'),
+            'Enviado: ${localTimestamp(row['sentAt'])}',
+            if (row['guardianReply'] != null)
+              'Respuesta: ${label(row, 'guardianReply')}',
+            if (row['repliedAt'] != null)
+              'Respondido: ${localTimestamp(row['repliedAt'])}',
+          ],
         ),
     ], refresh: reload),
   );
@@ -536,12 +570,15 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
     final api = widget.api;
     final path = widget.path;
     final day = {'date': dayIso(_date)};
-    return (
-      api.list('$path/students'),
-      api.list('$path/attendance', query: day),
-      api.list('$path/incidents', query: day),
-      api.list('$path/justifications'),
-    ).wait;
+    return api.list('$path/students').then((students) async {
+      if (students.isEmpty) return (students, <Json>[], <Json>[], <Json>[]);
+      return (
+        students,
+        await api.list('$path/attendance', query: day),
+        await api.list('$path/incidents', query: day),
+        await api.list('$path/justifications'),
+      );
+    });
   }
 
   Future<void> _chooseDate() async {
@@ -565,7 +602,14 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
         label: Text('Fecha de asistencia · ${dayIso(_date)}'),
       ),
       const SectionHeading('Pasar lista'),
-      if (data.$1.isEmpty) const EmptyPanel('No hay estudiantes matriculados.'),
+      if (data.$1.isEmpty)
+        const EmptyPanel(
+          'No hay estudiantes matriculados en esta sección todavía.',
+        ),
+      if (data.$1.isNotEmpty && data.$2.isEmpty)
+        const EmptyPanel(
+          'No hay registros de asistencia para esta fecha. Puedes pasar lista.',
+        ),
       for (final student in data.$1)
         _attendanceCard(
           context,

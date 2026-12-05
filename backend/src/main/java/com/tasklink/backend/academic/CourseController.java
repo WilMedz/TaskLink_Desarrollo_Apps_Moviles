@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -32,6 +33,17 @@ public class CourseController {
         return CourseResponse.from(service.create(request.name()));
     }
 
+    @PutMapping("/{courseId}")
+    public CourseResponse update(@PathVariable long courseId, @RequestBody UpdateCourseRequest request) {
+        return CourseResponse.from(service.update(courseId, request.name()));
+    }
+
+    @DeleteMapping("/{courseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long courseId) {
+        service.delete(courseId);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail invalidName(IllegalArgumentException error) {
         return ProblemDetail.forStatusAndDetail(
@@ -43,11 +55,20 @@ public class CourseController {
     public ProblemDetail courseConflict() {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "No se pudo registrar el curso. Comprueba si ya existe con ese nombre."
+                "Ya existe un curso con ese nombre."
+        );
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail courseUnavailable(ResponseStatusException error) {
+        return ProblemDetail.forStatusAndDetail(
+                error.getStatusCode(),
+                error.getReason() == null ? "La operación sobre el curso no se pudo completar." : error.getReason()
         );
     }
 
     public record CreateCourseRequest(String name) {}
+    public record UpdateCourseRequest(String name) {}
 
     public record CourseResponse(Long id, String name) {
         private static CourseResponse from(Course course) {

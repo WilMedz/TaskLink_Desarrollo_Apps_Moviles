@@ -168,25 +168,51 @@ class TutorNotices extends StatelessWidget {
             childNames[row['studentUid']] ?? 'Estudiante vinculado',
             icon: Icons.mail_outline,
             status: StatusLabel(
-              row['readAt'] == null ? 'Pendiente de lectura' : 'Leído',
-              color: row['readAt'] == null ? AppColors.blue : AppColors.green,
+              row['guardianReply'] != null
+                  ? 'Respondido por tutor'
+                  : row['readAt'] == null
+                  ? 'Pendiente'
+                  : 'Leído, falta respuesta',
+              color: row['guardianReply'] != null
+                  ? AppColors.green
+                  : AppColors.blue,
             ),
             lines: [
               label(row, 'message'),
               localTimestamp(row['sentAt']),
               if (row['readAt'] != null)
-                'Leído: ${localTimestamp(row['readAt'])}',
+                'Confirmado: ${localTimestamp(row['readAt'])}',
+              if (row['guardianReply'] != null)
+                'Tu respuesta: ${label(row, 'guardianReply')}',
+              if (row['repliedAt'] != null)
+                'Respondido: ${localTimestamp(row['repliedAt'])}',
             ],
             actions: [
-              if (row['readAt'] == null)
+              if (row['guardianReply'] == null)
                 TextButton(
-                  onPressed: () => runAction(
+                  onPressed: () => editRecord(
                     context,
-                    () => api.write('PUT', 'tutor/notices/${row['id']}/read'),
+                    'Responder aviso',
+                    [
+                      const InputField(
+                        'guardianReply',
+                        'Escribe tu respuesta o comentario para el docente',
+                        max: 2000,
+                        multiline: true,
+                      ),
+                    ],
+                    (values, _) => api.replyToGuardianNotice(
+                      row['id'] as int,
+                      guardianReply: values['guardianReply'] as String,
+                    ),
                     reload: refresh,
-                    success: 'Lectura confirmada.',
+                    submit: 'Responder y confirmar',
                   ),
-                  child: const Text('Confirmar lectura'),
+                  child: Text(
+                    row['readAt'] == null
+                        ? 'Responder y confirmar'
+                        : 'Responder',
+                  ),
                 ),
             ],
           ),

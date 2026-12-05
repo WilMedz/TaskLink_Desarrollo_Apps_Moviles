@@ -6,8 +6,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -60,9 +63,28 @@ public class GuardianController {
         return guardians.listNotices(jwt, page, size);
     }
 
+    @GetMapping("/api/teacher/teaching-assignments/{assignmentId}/guardian-notices")
+    public List<GuardianService.Notice> listNoticesForTeacher(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable long assignmentId
+    ) {
+        return guardians.listNoticesForTeacher(jwt, assignmentId);
+    }
+
     @PutMapping("/api/tutor/notices/{id}/read")
-    public GuardianService.Notice markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
-        return guardians.markRead(jwt, id);
+    public GuardianService.Notice markRead(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody NoticeReplyRequest request
+    ) {
+        return guardians.markRead(jwt, id, request.guardianReply());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail invalidRequest(MethodArgumentNotValidException error) {
+        String detail = error.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .filter(message -> message != null && !message.isBlank())
+                .findFirst()
+                .orElse("La solicitud del aviso no es válida.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
     }
 
     public record LinkRequest(
@@ -73,5 +95,11 @@ public class GuardianController {
     public record NoticeRequest(
             @NotBlank @Size(max = 128) String studentUid,
             @NotBlank @Size(max = 2000) String message
+    ) {}
+
+    public record NoticeReplyRequest(
+            @NotBlank(message = "La respuesta del tutor es obligatoria.")
+            @Size(max = 2000, message = "La respuesta no debe superar 2000 caracteres.")
+            String guardianReply
     ) {}
 }

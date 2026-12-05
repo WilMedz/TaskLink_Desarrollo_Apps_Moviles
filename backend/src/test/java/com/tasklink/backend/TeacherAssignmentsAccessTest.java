@@ -36,6 +36,8 @@ class TeacherAssignmentsAccessTest {
     private static final String SIN_ASIGNACIONES = "test-mis-cursos-vacio";
     private static final String INACTIVO = "test-mis-cursos-inactivo";
     private static final String ESTUDIANTE = "test-mis-cursos-estudiante";
+    private static final String SEGUNDO_ESTUDIANTE = "test-mis-cursos-estudiante-2";
+    private static final String ESTUDIANTE_INACTIVO = "test-mis-cursos-estudiante-inactivo";
     private static final String ASSIGNMENT_STUDENTS =
             "/api/teacher/teaching-assignments/{assignmentId}/students";
 
@@ -67,6 +69,12 @@ class TeacherAssignmentsAccessTest {
         UserAccount student = new UserAccount(ESTUDIANTE, AccountRole.ESTUDIANTE);
         student.setDisplayName("Estudiante de prueba");
         accounts.saveAndFlush(student);
+        UserAccount secondStudent = new UserAccount(SEGUNDO_ESTUDIANTE, AccountRole.ESTUDIANTE);
+        secondStudent.setDisplayName("Segundo estudiante de prueba");
+        accounts.saveAndFlush(secondStudent);
+        UserAccount inactiveStudent = new UserAccount(ESTUDIANTE_INACTIVO, AccountRole.ESTUDIANTE);
+        inactiveStudent.setActive(false);
+        accounts.saveAndFlush(inactiveStudent);
 
         UserAccount inactive = new UserAccount(INACTIVO, AccountRole.DOCENTE);
         inactive.setActive(false);
@@ -86,6 +94,8 @@ class TeacherAssignmentsAccessTest {
                 DOCENTE_B, science.getId(), sectionB.getId()
         ).getId();
         enrollments.saveAndFlush(new StudentEnrollment(student, sectionB));
+        enrollments.saveAndFlush(new StudentEnrollment(secondStudent, sectionB));
+        enrollments.saveAndFlush(new StudentEnrollment(inactiveStudent, sectionB));
     }
 
     @Test
@@ -137,9 +147,11 @@ class TeacherAssignmentsAccessTest {
         mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
                         .with(account(DOCENTE_B, true)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].studentUid").value(ESTUDIANTE))
-                .andExpect(jsonPath("$[0].displayName").value("Estudiante de prueba"));
+                .andExpect(jsonPath("$[0].displayName").value("Estudiante de prueba"))
+                .andExpect(jsonPath("$[1].studentUid").value(SEGUNDO_ESTUDIANTE))
+                .andExpect(jsonPath("$[1].displayName").value("Segundo estudiante de prueba"));
 
         mvc.perform(get(ASSIGNMENT_STUDENTS, sectionBAssignmentId)
                         .with(account(DOCENTE_A, true)))

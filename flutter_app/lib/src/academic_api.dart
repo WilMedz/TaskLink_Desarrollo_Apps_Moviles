@@ -38,6 +38,21 @@ class AcademicApi {
   Future<Object?> deleteAdminAccount(String uid, {required String reason}) =>
       _api.deleteAdminAccount(uid, _token, reason: reason);
 
+  Future<Object?> updateAdminCourse(int courseId, {required String name}) =>
+      _api.updateAdminCourse(courseId, _token, name: name);
+
+  Future<Object?> deleteAdminCourse(int courseId) =>
+      _api.deleteAdminCourse(courseId, _token);
+
+  Future<Object?> replyToGuardianNotice(
+    int noticeId, {
+    required String guardianReply,
+  }) => _api.replyToGuardianNotice(
+    noticeId,
+    _token,
+    guardianReply: guardianReply,
+  );
+
   Future<Object?> upload(
     String path,
     UploadFile file, {

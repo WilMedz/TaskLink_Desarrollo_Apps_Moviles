@@ -255,6 +255,71 @@ void main() {
     );
   });
 
+  test('actualiza cursos administrativos por PUT', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'PUT');
+        expect(request.url.path, '/api/admin/courses/17');
+        expect(request.headers['Authorization'], 'Bearer token');
+        expect(jsonDecode(request.body), {'name': 'Ciencia y Tecnología'});
+        return jsonResponse({'id': 17, 'name': 'Ciencia y Tecnología'});
+      }),
+    );
+
+    expect(
+      await api.updateAdminCourse(
+        17,
+        (_) async => 'token',
+        name: 'Ciencia y Tecnología',
+      ),
+      {'id': 17, 'name': 'Ciencia y Tecnología'},
+    );
+  });
+
+  test('elimina cursos administrativos por DELETE', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'DELETE');
+        expect(request.url.path, '/api/admin/courses/17');
+        expect(request.headers['Authorization'], 'Bearer token');
+        return http.Response('', 204);
+      }),
+    );
+
+    expect(await api.deleteAdminCourse(17, (_) async => 'token'), isNull);
+  });
+
+  test('envía la respuesta del tutor al confirmar un aviso', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'PUT');
+        expect(request.url.path, '/api/tutor/notices/23/read');
+        expect(request.headers['Authorization'], 'Bearer token');
+        expect(jsonDecode(request.body), {
+          'guardianReply': 'Revisaremos el aviso.',
+        });
+        return jsonResponse({
+          'id': 23,
+          'guardianReply': 'Revisaremos el aviso.',
+          'repliedAt': '2026-12-05T12:00:00Z',
+        });
+      }),
+    );
+
+    expect(
+      await api.replyToGuardianNotice(
+        23,
+        (_) async => 'token',
+        guardianReply: 'Revisaremos el aviso.',
+      ),
+      {
+        'id': 23,
+        'guardianReply': 'Revisaremos el aviso.',
+        'repliedAt': '2026-12-05T12:00:00Z',
+      },
+    );
+  });
+
   test('muestra el detalle del backend al rechazar una eliminación', () async {
     final api = apiWith(
       MockClient(

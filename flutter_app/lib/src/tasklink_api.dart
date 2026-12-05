@@ -130,6 +130,26 @@ class TaskLinkApi {
     body: {'reason': reason},
   );
 
+  Future<Object?> updateAdminCourse(
+    int courseId,
+    TokenProvider token, {
+    required String name,
+  }) => json('PUT', 'admin/courses/$courseId', token, body: {'name': name});
+
+  Future<Object?> deleteAdminCourse(int courseId, TokenProvider token) =>
+      json('DELETE', 'admin/courses/$courseId', token);
+
+  Future<Object?> replyToGuardianNotice(
+    int noticeId,
+    TokenProvider token, {
+    required String guardianReply,
+  }) => json(
+    'PUT',
+    'tutor/notices/$noticeId/read',
+    token,
+    body: {'guardianReply': guardianReply},
+  );
+
   Future<Object?> upload(
     String path,
     TokenProvider token,

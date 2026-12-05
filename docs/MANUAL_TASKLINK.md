@@ -20,13 +20,15 @@ anterior en `app/`. Las instrucciones vigentes se refieren a `flutter_app/`.
 
 Ingresa con tu correo y contraseña institucional. Si recibes un correo de
 verificación, abre el enlace antes de volver a iniciar sesión. El menú
-muestra las funciones disponibles para el rol de tu cuenta.
+muestra las funciones disponibles para el rol de tu cuenta. **Más** contiene
+el perfil y el mapa institucional. También puedes abrir el perfil desde el
+icono de cuenta del encabezado. En el perfil, **Acerca de TaskLink** muestra la identidad de la aplicación.
 
 - **Administrador.** Abre **Usuarios** para revisar cuentas y **Académico**
   para gestionar catálogos y relaciones. El **Dashboard** muestra datos del
   servidor. Cuando una operación requiere motivo, escribe una descripción
   concreta para el registro de auditoría.
-- **Docente.** Selecciona tu curso y sección en **Mis Cursos**. Desde esa
+- **Docente.** Selecciona tu curso y sección en **Cursos**. Desde esa
   pantalla puedes publicar tareas, revisar entregas y abrir los materiales.
   Usa la fecha correspondiente en **Asistencia** y abre **Horario** para
   consultar las clases programadas. Revisa las justificaciones desde el
@@ -34,11 +36,11 @@ muestra las funciones disponibles para el rol de tu cuenta.
 - **Estudiante.** Consulta el horario en **Inicio**. En **Tareas**, busca por
   nombre de actividad o curso y usa los filtros de estado. Abre **Entregar**
   para enviar un comentario o un adjunto. Usa **Ver entrega** para revisar
-  el envío. Abre **Cursos y Material** para descargar los recursos
+  el envío. Abre **Cursos** para descargar los recursos
   disponibles.
 - **Tutor.** Selecciona al estudiante vinculado. Consulta ausencias,
   tardanzas y notas. En **Avisos**, abre el mensaje y confirma su lectura
-  cuando corresponda. En **Justificaciones**, selecciona una falta y sube
+  cuando corresponda. En **Solicitudes**, selecciona una falta y sube
   la evidencia.
 
 El indicador de sincronización muestra la última actualización de las

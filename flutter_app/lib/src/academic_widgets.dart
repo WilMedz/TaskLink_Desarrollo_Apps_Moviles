@@ -375,6 +375,7 @@ class InputField {
     this.date = false,
     this.time = false,
     this.number = false,
+    this.enabled = true,
   });
   final String name;
   final String title;
@@ -386,6 +387,7 @@ class InputField {
   final bool date;
   final bool time;
   final bool number;
+  final bool enabled;
 }
 
 const reasonInput = InputField('reason', 'Motivo obligatorio', max: 1000);
@@ -551,7 +553,9 @@ class _RecordDialogState extends State<_RecordDialog> {
               ),
             )
             .toList(),
-        onChanged: _working ? null : (value) => _values[field.name] = value,
+        onChanged: _working || !field.enabled
+            ? null
+            : (value) => _values[field.name] = value,
         validator: (value) =>
             field.required && value == null ? 'Selecciona una opción.' : null,
       );
@@ -562,9 +566,9 @@ class _RecordDialogState extends State<_RecordDialog> {
           : null,
       initialValue: _values[field.name]?.toString(),
       readOnly: field.date || field.time,
-      enabled: !_working,
+      enabled: !_working && field.enabled,
       obscureText: field.secret,
-      onTap: _working
+      onTap: _working || !field.enabled
           ? null
           : field.date
           ? () => _pickDate(field)

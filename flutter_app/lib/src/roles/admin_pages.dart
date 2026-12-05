@@ -2,15 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
-import '../design_system/app_theme.dart';
 import '../design_system/components.dart';
 import '../models.dart';
 import '../tasklink_api.dart';
 import 'student_pages.dart';
 
 class AdminDashboard extends StatelessWidget {
-  const AdminDashboard(this.api, {super.key});
+  const AdminDashboard(this.api, {required this.adminUid, super.key});
   final AcademicApi api;
+  final String adminUid;
   @override
   Widget build(
     BuildContext context,
@@ -60,7 +60,11 @@ class AdminDashboard extends StatelessWidget {
       ActionRow(
         'Usuarios',
         icon: Icons.people_outline,
-        onTap: () => openScreen(context, 'Usuarios', AdminUsers(api)),
+        onTap: () => openScreen(
+          context,
+          'Usuarios',
+          AdminUsers(api, adminUid: adminUid),
+        ),
       ),
       ActionRow(
         'Gestión académica',

@@ -15,6 +15,14 @@ if (file("google-services.json").isFile) {
 val keystoreProperties = Properties()
 val keystorePropertiesFile =
     rootProject.file("key.properties")
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+
+if (localPropertiesFile.isFile) {
+    FileInputStream(localPropertiesFile).use {
+        localProperties.load(it)
+    }
+}
 
 if (keystorePropertiesFile.isFile) {
     FileInputStream(keystorePropertiesFile).use {
@@ -44,6 +52,7 @@ android {
                         "TASKLINK_MAPS_API_KEY"
                     )
                 )
+                .orElse(localProperties.getProperty("tasklinkMapsApiKey") ?: "")
                 .getOrElse("")
 
         minSdk = flutter.minSdkVersion

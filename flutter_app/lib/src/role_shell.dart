@@ -218,7 +218,7 @@ class _RoleShellState extends State<RoleShell> {
             _Destination.home,
             'Inicio',
             Icons.dashboard_outlined,
-            () => AdminDashboard(api),
+            () => AdminDashboard(api, adminUid: widget.profile.uid),
           ),
           (
             _Destination.people,

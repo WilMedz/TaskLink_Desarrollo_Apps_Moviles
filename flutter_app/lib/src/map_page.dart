@@ -18,12 +18,12 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
   static const _platform = MethodChannel('pe.tasklink.mobile/maps');
-  static const _defaultCenter = LatLng(-12.046374, -77.042793);
+  static const _defaultCenter = LatLng(-7.1714604, -78.5006754);
   static const _schoolName = String.fromEnvironment(
     'TASKLINK_SCHOOL_NAME',
     defaultValue: 'Institución Educativa Rey Josías',
   );
-  static final _schoolLocation = _configuredLocation();
+  static final _schoolLocation = _configuredLocation() ?? _defaultCenter;
 
   static LatLng? _configuredLocation() {
     final latitude = double.tryParse(
@@ -249,11 +249,6 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
           label: const Text('Centrar en mi ubicación'),
           icon: const Icon(Icons.my_location),
         ),
-      if (_schoolLocation == null)
-        const FeedbackPanel(
-          'Las coordenadas de la sede todavía no están configuradas.',
-          icon: Icons.info_outline,
-        ),
       SizedBox(
         height:
             MediaQuery.sizeOf(context).height.clamp(300, 540).toDouble() * .72,
@@ -261,17 +256,16 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
           clipBehavior: Clip.antiAlias,
           child: GoogleMap(
             initialCameraPosition: CameraPosition(
-              target: _schoolLocation ?? _defaultCenter,
+              target: _schoolLocation,
               zoom: 15,
             ),
             onMapCreated: (controller) => _controller = controller,
             markers: {
-              if (_schoolLocation case final location?)
-                Marker(
-                  markerId: const MarkerId('school'),
-                  position: location,
-                  infoWindow: const InfoWindow(title: _schoolName),
-                ),
+              Marker(
+                markerId: const MarkerId('school'),
+                position: _schoolLocation,
+                infoWindow: const InfoWindow(title: _schoolName),
+              ),
             },
             myLocationEnabled: _consent && _granted && _foreground,
             myLocationButtonEnabled: false,

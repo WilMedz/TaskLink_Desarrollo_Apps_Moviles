@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:tasklink_flutter/src/academic_api.dart';
 import 'package:tasklink_flutter/src/models.dart';
 import 'package:tasklink_flutter/src/tasklink_api.dart';
 import 'package:test/test.dart';
@@ -200,6 +201,29 @@ void main() {
       ),
     );
     expect(refreshes, [false]);
+  });
+
+  test('envía la fecha ISO como parámetro al consultar asistencia', () async {
+    final api = apiWith(
+      MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(
+          request.url.path,
+          '/api/teacher/teaching-assignments/42/attendance',
+        );
+        expect(request.url.queryParameters, {'date': '2026-06-15'});
+        return jsonResponse([]);
+      }),
+    );
+    final academic = AcademicApi(api, (_) async => 'token');
+
+    expect(
+      await academic.list(
+        'teacher/teaching-assignments/42/attendance',
+        query: {'date': '2026-06-15'},
+      ),
+      isEmpty,
+    );
   });
 
   test(

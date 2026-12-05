@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -49,29 +51,154 @@ class _TaskLinkAppState extends State<TaskLinkApp> {
     title: 'TaskLink',
     theme: ThemeData(colorSchemeSeed: const Color(0xFF164BBD)),
     debugShowCheckedModeBanner: false,
-    home: FutureBuilder<TaskLinkApi>(
-      future: _startup,
-      builder: (context, snapshot) {
-        final api = snapshot.data;
-        if (api != null) {
-          return _SessionGate(
+    home: _AnimatedSplashScreen(startup: _startup),
+  );
+}
+
+class _AnimatedSplashScreen extends StatefulWidget {
+  const _AnimatedSplashScreen({required this.startup});
+
+  final Future<TaskLinkApi> startup;
+
+  @override
+  State<_AnimatedSplashScreen> createState() => _AnimatedSplashScreenState();
+}
+
+class _AnimatedSplashScreenState extends State<_AnimatedSplashScreen> {
+  static const _title = 'TaskLink';
+  int _revealedCharacters = 0;
+  bool _showSubtitle = false;
+  Timer? _titleDelay;
+  Timer? _letterTimer;
+  Timer? _subtitleTimer;
+  Timer? _navigationTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      widget.startup.then<void>((_) {}, onError: (Object _) {}),
+    );
+    _titleDelay = Timer(const Duration(milliseconds: 350), _startTitle);
+    _navigationTimer = Timer(
+      const Duration(milliseconds: 2500),
+      _openSessionGate,
+    );
+  }
+
+  void _startTitle() {
+    _letterTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _revealedCharacters++);
+      if (_revealedCharacters == _title.length) {
+        timer.cancel();
+        _subtitleTimer = Timer(const Duration(milliseconds: 250), () {
+          if (mounted) setState(() => _showSubtitle = true);
+        });
+      }
+    });
+  }
+
+  Future<void> _openSessionGate() async {
+    try {
+      final api = await widget.startup;
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => _SessionGate(
             auth: AuthSession(FirebaseAuth.instance, api),
             api: api,
-          );
-        }
-        if (snapshot.hasError) {
-          final error = snapshot.error;
-          return Scaffold(
+          ),
+        ),
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
             appBar: AppBar(title: const Text('TaskLink')),
             body: _StatusPanel(
               message: error is FormatException ? error.message : 'Firebase no pudo iniciar. Revisa la configuración de TaskLink.',
             ),
-          );
-        }
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      },
-    ),
-  );
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleDelay?.cancel();
+    _letterTimer?.cancel();
+    _subtitleTimer?.cancel();
+    _navigationTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final taskText = _revealedCharacters <= 4
+        ? _title.substring(0, _revealedCharacters)
+        : 'Task';
+    final linkCharacters = _revealedCharacters <= 4
+        ? 0
+        : _revealedCharacters - 4;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/logo_tasklink.png',
+              width: 168,
+              height: 168,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 18),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: taskText,
+                    style: const TextStyle(color: Color(0xFF0A2458)),
+                  ),
+                  TextSpan(
+                    text: _title.substring(4, 4 + linkCharacters),
+                    style: const TextStyle(color: Color(0xFF0B74E5)),
+                  ),
+                ],
+              ),
+              style: const TextStyle(
+                fontSize: 42,
+                fontWeight: FontWeight.bold,
+                height: 1.1,
+              ),
+            ),
+            const SizedBox(height: 12),
+            AnimatedOpacity(
+              opacity: _showSubtitle ? 1 : 0,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOut,
+              child: const Text(
+                'APRENDER  •  ENTREGAR  •  AVANZAR',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFF52627A),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.1,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SessionGate extends StatefulWidget {

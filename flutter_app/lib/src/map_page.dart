@@ -190,57 +190,9 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
       );
     }
     final position = _position;
-    return Column(
+    return Stack(
       children: [
-        SwitchListTile(
-          title: const Text('Mostrar mi ubicación'),
-          subtitle: const Text(
-            'Tu posición solo se usa en el mapa mientras lo tengas abierto.',
-          ),
-          value: _consent,
-          onChanged: _setConsent,
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Text(_error!),
-                Wrap(
-                  children: [
-                    TextButton(
-                      onPressed: () => _sync(request: true),
-                      child: const Text('Reintentar'),
-                    ),
-                    TextButton(
-                      onPressed: Geolocator.openAppSettings,
-                      child: const Text('Ajustes de la app'),
-                    ),
-                    TextButton(
-                      onPressed: Geolocator.openLocationSettings,
-                      child: const Text('Ajustes de ubicación'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        if (position != null)
-          TextButton.icon(
-            onPressed: () => _controller?.animateCamera(
-              CameraUpdate.newLatLngZoom(
-                LatLng(position.latitude, position.longitude),
-                16,
-              ),
-            ),
-            label: const Text('Centrar en mi ubicación'),
-            icon: const Icon(Icons.my_location),
-          ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-          child: Text('Ubicaciones de demostración'),
-        ),
-        Expanded(
+        Positioned.fill(
           child: GoogleMap(
             initialCameraPosition: const CameraPosition(
               target: _center,
@@ -252,6 +204,85 @@ class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
             myLocationButtonEnabled: false,
           ),
         ),
+        Positioned(
+          top: 8,
+          left: 12,
+          right: 12,
+          child: SafeArea(
+            bottom: false,
+            child: Card(
+              elevation: 5,
+              shadowColor: Colors.black26,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SwitchListTile.adaptive(
+                    title: const Text('Mostrar mi ubicación'),
+                    subtitle: const Text(
+                      'Tu posición solo se usa en el mapa mientras lo tengas abierto.',
+                    ),
+                    value: _consent,
+                    onChanged: _setConsent,
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 4,
+                            children: [
+                              TextButton(
+                                onPressed: () => _sync(request: true),
+                                child: const Text('Reintentar'),
+                              ),
+                              TextButton(
+                                onPressed: Geolocator.openAppSettings,
+                                child: const Text('Ajustes de la app'),
+                              ),
+                              TextButton(
+                                onPressed: Geolocator.openLocationSettings,
+                                child: const Text('Ajustes de ubicación'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (position != null && _consent && _granted && _foreground)
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: FloatingActionButton.extended(
+                onPressed: () => _controller?.animateCamera(
+                  CameraUpdate.newLatLngZoom(
+                    LatLng(position.latitude, position.longitude),
+                    16,
+                  ),
+                ),
+                icon: const Icon(Icons.my_location),
+                label: const Text('Centrar ubicación'),
+              ),
+            ),
+          ),
       ],
     );
   }

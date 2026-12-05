@@ -167,10 +167,25 @@ class StudentTasks extends StatelessWidget {
                           'Enviada: ${localTimestamp(row['submittedAt'])}',
                           if (row['attachmentName'] != null)
                             'Adjunto: ${label(row, 'attachmentName')}',
+                          if (row['attachmentName'] != null)
+                            'Tamaño: ${_fileSize(row['attachmentSizeBytes'])} · Tipo: ${label(row, 'attachmentType', 'Archivo')}',
                           if (row['grade'] != null)
                             'Nota: ${label(row, 'grade')}/20',
                           label(row, 'feedback', ''),
-                          label(row, 'comment', ''),
+                          'Comentario: ${label(row, 'comment', 'Sin comentario.')}',
+                        ],
+                        actions: [
+                          if (row['attachmentName'] != null)
+                            TextButton.icon(
+                              onPressed: () => saveDownload(
+                                context,
+                                api,
+                                'student/tasks/${task.id}/submission/attachment',
+                                label(row, 'attachmentName', 'entrega'),
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: const Text('Guardar adjunto'),
+                            ),
                         ],
                       ),
                     ], refresh: reload),
@@ -184,16 +199,95 @@ class StudentTasks extends StatelessWidget {
   );
 }
 
-class StudentMaterial extends StatelessWidget {
+String _fileSize(Object? value) {
+  if (value is! num) return 'Tamaño desconocido';
+  final bytes = value.toInt();
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+int? _integerValue(Object? value) {
+  if (value is num) return value.toInt();
+  return int.tryParse('$value');
+}
+
+class StudentMaterial extends StatefulWidget {
   const StudentMaterial(this.api, {super.key});
   final AcademicApi api;
-  Future<(List<Json>, List<Json>)> _load() =>
-      (api.list('student/assignments'), api.list('student/materials')).wait;
 
   @override
-  Widget build(BuildContext context) => DataPanel(
-    _load,
-    (context, data, reload) => PageBody([
+  State<StudentMaterial> createState() => _StudentMaterialState();
+}
+
+class _StudentMaterialState extends State<StudentMaterial> {
+  int? _selectedCourseId;
+
+  Future<(List<Json>, List<Json>)> _load() => (
+    widget.api.list('student/assignments'),
+    widget.api.list('student/materials'),
+  ).wait;
+
+  @override
+  Widget build(BuildContext context) => DataPanel(_load, (
+    context,
+    data,
+    reload,
+  ) {
+    final courses = <int, String>{};
+    for (final assignment in data.$1) {
+      final courseId = _integerValue(assignment['courseId']);
+      if (courseId != null) {
+        courses[courseId] = label(assignment, 'courseName');
+      }
+    }
+    final courseOptions = courses.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    final selectedCourseId = courses.containsKey(_selectedCourseId)
+        ? _selectedCourseId
+        : null;
+
+    Json? assignmentFor(Json material) {
+      final assignmentId = material['assignmentId']?.toString();
+      if (assignmentId != null) {
+        for (final assignment in data.$1) {
+          if (assignment['assignmentId']?.toString() == assignmentId) {
+            return assignment;
+          }
+        }
+      }
+      final courseName = material['courseName']?.toString();
+      if (courseName == null) return null;
+      final matches = data.$1
+          .where((assignment) => assignment['courseName'] == courseName)
+          .toList();
+      return matches.length == 1 ? matches.single : null;
+    }
+
+    int? courseIdFor(Json material) {
+      final assignment = assignmentFor(material);
+      final directId = _integerValue(
+        assignment?['courseId'] ?? material['courseId'],
+      );
+      if (directId != null) return directId;
+      final courseName = material['courseName']?.toString();
+      if (courseName == null) return null;
+      final courseIds = data.$1
+          .where((assignment) => assignment['courseName'] == courseName)
+          .map((assignment) => _integerValue(assignment['courseId']))
+          .whereType<int>()
+          .toSet();
+      return courseIds.length == 1 ? courseIds.single : null;
+    }
+
+    final materials = data.$2.where((material) {
+      final courseId = courseIdFor(material);
+      return selectedCourseId == null || courseId == selectedCourseId;
+    });
+
+    return PageBody([
       const ListTile(title: Text('Cursos matriculados')),
       if (data.$1.isEmpty) const EmptyPanel('Aún no tienes cursos asignados.'),
       for (final row in data.$1)
@@ -202,27 +296,61 @@ class StudentMaterial extends StatelessWidget {
           lines: ['Periodo: ${label(row, 'period')}'],
         ),
       const ListTile(title: Text('Archivos del curso')),
-      if (data.$2.isEmpty)
-        const EmptyPanel('Aún no hay materiales disponibles.'),
-      for (final row in data.$2)
-        RecordCard(
-          label(row, 'title'),
-          lines: [label(row, 'courseName'), label(row, 'fileName')],
-          actions: [
-            TextButton.icon(
-              onPressed: () => saveDownload(
-                context,
-                api,
-                'student/materials/${row['id']}/download',
-                label(row, 'fileName', 'material'),
-              ),
-              icon: const Icon(Icons.download),
-              label: const Text('Descargar'),
+      DropdownButtonFormField<int?>(
+        key: ValueKey<int?>(selectedCourseId),
+        initialValue: selectedCourseId,
+        decoration: const InputDecoration(labelText: 'Filtrar por curso'),
+        isExpanded: true,
+        items: [
+          const DropdownMenuItem<int?>(
+            value: null,
+            child: Text('Todos los cursos'),
+          ),
+          for (final course in courseOptions)
+            DropdownMenuItem<int?>(
+              value: course.key,
+              child: Text(course.value, overflow: TextOverflow.ellipsis),
             ),
-          ],
+        ],
+        onChanged: (value) => setState(() => _selectedCourseId = value),
+      ),
+      if (materials.isEmpty)
+        const EmptyPanel('Aún no hay materiales disponibles para este curso.'),
+      for (final row in materials)
+        Builder(
+          builder: (context) {
+            final assignment = assignmentFor(row);
+            final source = assignment ?? row;
+            final grade = label(source, 'grade', '');
+            final sectionName = label(source, 'sectionName', '');
+            final section = [
+              grade,
+              sectionName,
+            ].where((part) => part.isNotEmpty && part != '—').join(' ');
+            return RecordCard(
+              label(row, 'title'),
+              lines: [
+                'Curso: ${label(source, 'courseName', 'Curso no identificado')}',
+                'Sección: ${section.isEmpty ? 'No identificada' : section}',
+                label(row, 'fileName'),
+              ],
+              actions: [
+                TextButton.icon(
+                  onPressed: () => saveDownload(
+                    context,
+                    widget.api,
+                    'student/materials/${row['id']}/download',
+                    label(row, 'fileName', 'material'),
+                  ),
+                  icon: const Icon(Icons.download),
+                  label: const Text('Descargar'),
+                ),
+              ],
+            );
+          },
         ),
-    ], refresh: reload),
-  );
+    ], refresh: reload);
+  });
 }
 
 class StudentRecord extends StatelessWidget {

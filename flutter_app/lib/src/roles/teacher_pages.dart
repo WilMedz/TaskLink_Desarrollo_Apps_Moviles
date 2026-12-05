@@ -465,16 +465,18 @@ class _DailyAttendance extends StatefulWidget {
 class _DailyAttendanceState extends State<_DailyAttendance> {
   DateTime _date = DateTime.now();
 
-  Future<(List<Json>, List<Json>, List<Json>, List<Json>)> _load() {
+  Future<(List<Json>, List<Json>, List<Json>, List<Json>)> _load() async {
     final api = widget.api;
     final path = widget.path;
-    final day = {'date': dayIso(_date)};
-    return (
-      api.list('$path/students'),
-      api.list('$path/attendance', query: day),
-      api.list('$path/incidents', query: day),
+    final students = await api.list('$path/students');
+    if (students.isEmpty) return (students, <Json>[], <Json>[], <Json>[]);
+    final dateQuery = {'date': dayIso(_date)};
+    final data = await (
+      api.list('$path/attendance', query: dateQuery),
+      api.list('$path/incidents', query: dateQuery),
       api.list('$path/justifications'),
     ).wait;
+    return (students, data.$1, data.$2, data.$3);
   }
 
   Future<void> _chooseDate() async {
@@ -498,7 +500,12 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
         label: Text(dayIso(_date)),
       ),
       const ListTile(title: Text('Pasar lista')),
-      if (data.$1.isEmpty) const EmptyPanel('No hay estudiantes matriculados.'),
+      if (data.$1.isEmpty)
+        const EmptyPanel(
+          'No hay estudiantes matriculados en esta sección todavía.',
+        ),
+      if (data.$1.isNotEmpty && data.$2.isEmpty)
+        const EmptyPanel('Aún no hay asistencias registradas para esta fecha.'),
       for (final student in data.$1)
         _attendanceCard(
           context,

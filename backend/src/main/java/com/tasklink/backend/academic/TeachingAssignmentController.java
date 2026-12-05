@@ -1,5 +1,7 @@
 package com.tasklink.backend.academic;
 
+import java.util.List;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -15,6 +17,24 @@ public class TeachingAssignmentController {
 
     public TeachingAssignmentController(TeachingAssignmentService service) {
         this.service = service;
+    }
+
+    @GetMapping
+    public List<AssignmentSummary> list() {
+        return service.listForAdmin().stream()
+                .map(assignment -> new AssignmentSummary(
+                        assignment.getId(),
+                        assignment.getCourse().getId(),
+                        assignment.getCourse().getName(),
+                        assignment.getSection().getId(),
+                        assignment.getSection().getGrade(),
+                        assignment.getSection().getName(),
+                        assignment.getSection().getSchoolYear(),
+                        assignment.getSection().getPeriod(),
+                        assignment.getTeacher().getUid(),
+                        assignment.getTeacher().getDisplayName()
+                ))
+                .toList();
     }
 
     @PostMapping
@@ -43,4 +63,17 @@ public class TeachingAssignmentController {
     public record CreateAssignmentRequest(String teacherUid, Long courseId, Long sectionId) {}
 
     public record AssignmentResponse(Long id, String teacherUid, Long courseId, Long sectionId) {}
+
+    public record AssignmentSummary(
+            Long assignmentId,
+            Long courseId,
+            String courseName,
+            Long sectionId,
+            String grade,
+            String sectionName,
+            int schoolYear,
+            String period,
+            String teacherUid,
+            String teacherName
+    ) {}
 }

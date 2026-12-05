@@ -69,6 +69,11 @@ public class TeachingAssignmentService {
     }
 
     @Transactional(readOnly = true)
+    public List<TeachingAssignment> listForAdmin() {
+        return assignments.findAllByOrderByIdAsc();
+    }
+
+    @Transactional(readOnly = true)
     public List<TeachingAssignment> listForTeacher(Jwt jwt) {
         boolean verified = Boolean.TRUE.equals(
                 jwt.getClaimAsBoolean("email_verified")
@@ -87,5 +92,26 @@ public class TeachingAssignmentService {
         }
 
         return assignments.findForTeacher(jwt.getSubject());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeachingAssignment> listForStudent(Jwt jwt) {
+        String studentUid = jwt.getSubject();
+        boolean verified = Boolean.TRUE.equals(
+                jwt.getClaimAsBoolean("email_verified")
+        );
+        boolean activeStudent = accounts.findById(studentUid)
+                .map(account -> account.isActive()
+                        && account.getRole() == AccountRole.ESTUDIANTE)
+                .orElse(false);
+
+        if (!verified || !activeStudent) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La consulta requiere una cuenta de estudiante activa y verificada."
+            );
+        }
+
+        return assignments.findForStudent(studentUid);
     }
 }

@@ -10,9 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class StudentSectionsController {
 
     private final StudentEnrollmentService service;
+    private final TeachingAssignmentService assignments;
 
-    public StudentSectionsController(StudentEnrollmentService service) {
+    public StudentSectionsController(
+            StudentEnrollmentService service,
+            TeachingAssignmentService assignments
+    ) {
         this.service = service;
+        this.assignments = assignments;
     }
 
     @GetMapping("/api/student/sections")
@@ -28,5 +33,34 @@ public class StudentSectionsController {
                 .toList();
     }
 
+    @GetMapping("/api/student/assignments")
+    public List<StudentAssignmentResponse> listAssignments(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return assignments.listForStudent(jwt).stream()
+                .map(assignment -> new StudentAssignmentResponse(
+                        assignment.getId(),
+                        assignment.getCourse().getId(),
+                        assignment.getCourse().getName(),
+                        assignment.getSection().getId(),
+                        assignment.getSection().getGrade(),
+                        assignment.getSection().getName(),
+                        assignment.getSection().getSchoolYear(),
+                        assignment.getSection().getPeriod()
+                ))
+                .toList();
+    }
+
     public record SectionResponse(Long id, int schoolYear, String grade, String name, String period) {}
+
+    public record StudentAssignmentResponse(
+            Long assignmentId,
+            Long courseId,
+            String courseName,
+            Long sectionId,
+            String grade,
+            String sectionName,
+            int schoolYear,
+            String period
+    ) {}
 }

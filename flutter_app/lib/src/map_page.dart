@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MapPage extends StatefulWidget {
-  const MapPage(this.uid, {super.key});
+  const MapPage({required this.uid, super.key});
   final String uid;
   @override
   State<MapPage> createState() => _MapPageState();
@@ -15,21 +15,22 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> with WidgetsBindingObserver {
   static const _platform = MethodChannel('pe.tasklink.mobile/maps');
-  static const _center = LatLng(-12.046374, -77.042793);
+  static const _center = LatLng(-7.1714604, -78.5006754);
+  // Approximate indoor reference points around the user-provided campus pin.
   static final _places = {
     const Marker(
       markerId: MarkerId('aula'),
-      position: _center,
-      infoWindow: InfoWindow(title: 'Aula 301 · Sede central'),
+      position: LatLng(-7.1713804, -78.5007754),
+      infoWindow: InfoWindow(title: 'Aula 301'),
     ),
     const Marker(
       markerId: MarkerId('laboratorio'),
-      position: LatLng(-12.047500, -77.043500),
+      position: LatLng(-7.1715104, -78.5005554),
       infoWindow: InfoWindow(title: 'Laboratorio de Sistemas'),
     ),
     const Marker(
       markerId: MarkerId('biblioteca'),
-      position: LatLng(-12.045200, -77.041800),
+      position: LatLng(-7.1715804, -78.5007254),
       infoWindow: InfoWindow(title: 'Biblioteca Central'),
     ),
   };

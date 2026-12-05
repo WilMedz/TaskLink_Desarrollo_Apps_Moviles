@@ -149,7 +149,7 @@ class _RoleShellState extends State<RoleShell> {
           ('Académico', Icons.school_outlined, () => AdminAcademic(api)),
         ],
       },
-      ('Mapa', Icons.map_outlined, () => MapPage(widget.profile.uid)),
+      ('Mapa', Icons.map_outlined, () => MapPage(uid: widget.profile.uid)),
       ('Perfil', Icons.person_outline, _profile),
     ];
   }

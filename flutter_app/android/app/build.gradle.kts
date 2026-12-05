@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -9,6 +11,13 @@ plugins {
 
 if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
+}
+
+val localProperties = Properties().apply {
+    val propertiesFile = rootProject.file("local.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { this.load(it) }
+    }
 }
 
 android {
@@ -26,6 +35,9 @@ android {
         manifestPlaceholders["tasklinkMapsApiKey"] = providers
             .gradleProperty("tasklinkMapsApiKey")
             .orElse(providers.environmentVariable("TASKLINK_MAPS_API_KEY"))
+            .orElse(providers.provider {
+                localProperties.getProperty("tasklinkMapsApiKey", "")
+            })
             .getOrElse("")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

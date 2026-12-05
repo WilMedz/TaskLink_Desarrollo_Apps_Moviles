@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/courses").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/admin/sections").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/sections").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/teaching-assignments").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/teaching-assignments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/admin/teaching-assignments/*/schedule",
                                 "/api/student/schedule", "/api/teacher/schedule").authenticated()
@@ -69,7 +70,11 @@ public class SecurityConfig {
                                 .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/teacher/assignments").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/admin/student-enrollments").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/student/sections").authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/student/sections",
+                                "/api/student/assignments"
+                        ).authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/teacher/tasks").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/teacher/tasks").authenticated()
                         .requestMatchers(

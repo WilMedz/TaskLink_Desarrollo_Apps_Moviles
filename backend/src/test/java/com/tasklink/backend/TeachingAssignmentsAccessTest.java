@@ -19,7 +19,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -77,6 +79,23 @@ class TeachingAssignmentsAccessTest {
     }
 
     @Test
+    void adminCanListAssignmentsUsingTheFlutterResponseShape() throws Exception {
+        accounts.findById(DOCENTE).orElseThrow().setDisplayName("Docente de prueba");
+        mvc.perform(request(DOCENTE, courseId, sectionId).with(account(ADMIN)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get(URL).with(account(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].assignmentId").isNumber())
+                .andExpect(jsonPath("$[0].courseName").value("Matemática"))
+                .andExpect(jsonPath("$[0].grade").value("3.º de Secundaria"))
+                .andExpect(jsonPath("$[0].sectionName").value("A"))
+                .andExpect(jsonPath("$[0].period").value("2026"))
+                .andExpect(jsonPath("$[0].teacherName").value("Docente de prueba"));
+    }
+
+    @Test
     void duplicateReturns409() throws Exception {
         mvc.perform(request(DOCENTE, courseId, sectionId).with(account(ADMIN)))
                 .andExpect(status().isCreated());
@@ -107,11 +126,17 @@ class TeachingAssignmentsAccessTest {
     void teacherCannotCreateAssignment() throws Exception {
         mvc.perform(request(DOCENTE, courseId, sectionId).with(account(DOCENTE)))
                 .andExpect(status().isForbidden());
+
+        mvc.perform(get(URL).with(account(DOCENTE)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void requestWithoutAuthenticationReturns401() throws Exception {
         mvc.perform(request(DOCENTE, courseId, sectionId))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get(URL))
                 .andExpect(status().isUnauthorized());
     }
 

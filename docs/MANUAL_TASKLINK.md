@@ -79,3 +79,17 @@ La separación entre H2 y el perfil PostgreSQL permite conservar el entorno
 de desarrollo y preparar un motor persistente para producción. La
 autorización se aplica en la API y se vuelve a comprobar con cada operación
 remota.
+
+## Evidencia automatizada
+
+- Maven ejecutó 108 pruebas con cero fallos, errores y omisiones. La
+  suite incluye autenticación, roles, contratos académicos, adjuntos y
+  el filtro de asistencia previo a la paginación.
+- Flutter ejecutó 13 pruebas, incluidas consultas SQLite reales en
+  Windows. Se comprobó la sincronización, caducidad, aislamiento,
+  invalidación por 401/403 y rechazo de escrituras tardías tras el cierre
+  de sesión.
+- Gradle generó un APK Android debug. ADB devolvió una lista vacía.
+  La instalación, las pruebas visuales de los cuatro roles, el selector
+  de archivos Android y las pruebas Firebase y de ubicación de extremo
+  a extremo están pendientes.

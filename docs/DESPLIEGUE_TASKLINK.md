@@ -93,3 +93,17 @@ precarga para mapas offline. Para uso institucional debe evaluarse el volumen
 esperado y el proveedor de teselas antes de cambiar la implementación.
 [Política oficial de teselas](https://operations.osmfoundation.org/policies/tiles/).
 [Integración de OpenStreetMap en flutter_map](https://docs.fleaflet.dev/tile-servers/using-openstreetmap-direct).
+
+## Opciones de alojamiento
+
+- **Render.** Admite Docker y PostgreSQL administrado. El plan gratuito
+  permite una demostración breve. La base gratuita caduca a los 30 días.
+  El servicio web de pago parte de USD 7 al mes y PostgreSQL se cotiza
+  aparte. [Docker en Render](https://render.com/hosting/docker).
+- **Railway.** Hobby parte de USD 5 al mes y aplica esa cuota al consumo.
+  Estimar el total de CPU, RAM, volumen y transferencia para la API y
+  PostgreSQL antes de elegirlo. [Precios de Railway](https://docs.railway.com/pricing).
+
+Para la institución, la selección del proveedor depende del presupuesto,
+la retención de copias, el manejo de datos institucionales y la capacidad
+de memoria que se mida con una carga representativa.

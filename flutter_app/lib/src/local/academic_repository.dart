@@ -82,10 +82,11 @@ class AcademicRepository {
         () => _db.read(uid: profile.uid, role: profile.role.apiName, key: path),
       );
 
-      if (_db.cacheRevision != revision ||
-          cached == null ||
-          DateTime.now().difference(cached.updatedAt) >= _maxCacheAge) {
-        rethrow;
+      if (_db.cacheRevision != revision || cached == null) rethrow;
+      if (DateTime.now().difference(cached.updatedAt) >= _maxCacheAge) {
+        throw const TaskLinkException(
+          'La copia guardada ha caducado. Conéctate para actualizarla.',
+        );
       }
 
       return LocalAcademicResult(

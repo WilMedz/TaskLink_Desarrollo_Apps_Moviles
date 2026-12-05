@@ -2,14 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../design_system/app_theme.dart';
+import '../design_system/components.dart';
 import '../models.dart';
 import '../local/academic_repository.dart';
 
 class StudentHome extends StatelessWidget {
-  const StudentHome(this.api, this.profile, {super.key});
+  const StudentHome(this.api, this.profile, {this.displayName, super.key});
 
   final AcademicApi api;
   final AccessProfile profile;
+  final String? displayName;
 
   Future<
     ({
@@ -50,61 +53,103 @@ class StudentHome extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      DataPanel(_load, (context, data, reload) {
-        final today = DateTime.now();
+  Widget build(BuildContext context) => DataPanel(_load, (
+    context,
+    data,
+    reload,
+  ) {
+    final today = DateTime.now();
 
-        final updates = data.tasks.where(
-          (task) => task.submissionStatus == null || task.graded,
-        );
+    final updates = data.tasks.where(
+      (task) => task.submissionStatus == null || task.graded,
+    );
 
-        return PageBody([
-          CacheStatusCard(data.schedule, onRefresh: reload),
+    return PageBody([
+      WorkspaceHeader(
+        (displayName?.trim().isNotEmpty ?? false)
+            ? 'Hola, $displayName'
+            : 'Tu jornada académica',
+        subtitle: 'Institución Educativa Rey Josías',
+        icon: Icons.school_outlined,
+      ),
+      CacheStatusCard(data.schedule),
+      if (!data.partial)
+        MetricGrid([
+          (
+            'Tareas sin entregar',
+            '${data.tasks.where((task) => task.submissionStatus == null && !task.graded).length}',
+            Icons.pending_actions_outlined,
+          ),
+          (
+            'Tareas calificadas',
+            '${data.tasks.where((task) => task.graded).length}',
+            Icons.grading_outlined,
+          ),
+        ]),
+      ActionRow(
+        'Cursos y materiales',
+        icon: Icons.folder_outlined,
+        onTap: () => openScreen(
+          context,
+          'Cursos y materiales',
+          StudentMaterial(api, profile),
+        ),
+      ),
 
-          if (!data.partial) ...[
-            FilledButton.tonalIcon(
-              onPressed: () =>
-                  openScreen(context, 'Notas y Tardanzas', StudentRecord(api)),
-              icon: const Icon(Icons.school_outlined),
-              label: const Text('Notas y Tardanzas'),
-            ),
+      if (!data.partial) ...[
+        FilledButton.tonalIcon(
+          onPressed: () =>
+              openScreen(context, 'Notas y Tardanzas', StudentRecord(api)),
+          icon: const Icon(Icons.school_outlined),
+          label: const Text('Notas y Tardanzas'),
+        ),
 
-            const ListTile(title: Text('Tareas pendientes y calificadas')),
+        const SectionHeading('Tareas pendientes y calificadas'),
 
-            if (updates.isEmpty)
-              const EmptyPanel('No hay tareas pendientes o calificadas.'),
+        if (updates.isEmpty)
+          const EmptyPanel('No hay tareas pendientes o calificadas.'),
 
-            for (final task in updates) _taskCard(context, task, today),
-          ],
+        for (final task in updates) _taskCard(task, today),
+      ],
 
-          const ListTile(title: Text('Horario oficial')),
+      SectionHeading(
+        'Horario oficial',
+        trailing: TextButton(
+          onPressed: () => openScreen(
+            context,
+            'Horario oficial',
+            OfficialSchedule(api, profile),
+          ),
+          child: const Text('Ver semana'),
+        ),
+      ),
 
-          if (data.schedule.items.isEmpty)
-            const EmptyPanel('Todavía no tienes clases programadas.'),
+      if (data.schedule.items.isEmpty)
+        const EmptyPanel('Todavía no tienes clases programadas.'),
 
-          ...data.schedule.items.map(scheduleCard),
+      ...scheduleBlocks(data.schedule.items, today: today),
 
-          if (!data.partial) ...[
-            const ListTile(title: Text('Avisos')),
+      if (!data.partial) ...[
+        const SectionHeading('Avisos'),
 
-            if (data.notices.isEmpty) const EmptyPanel('Aún no tienes avisos.'),
+        if (data.notices.isEmpty) const EmptyPanel('Aún no tienes avisos.'),
 
-            for (final notice in data.notices)
-              RecordCard(
-                label(notice, 'title'),
-                lines: [
-                  label(notice, 'message'),
-                  localTimestamp(notice['createdAt']),
-                ],
-              ),
-          ],
+        for (final notice in data.notices)
+          RecordCard(
+            label(notice, 'title'),
+            lines: [
+              label(notice, 'message'),
+              localTimestamp(notice['createdAt']),
+            ],
+          ),
+      ],
 
-          if (data.partial)
-            const EmptyPanel(
-              'Las notas y avisos requieren conexión. Abre Tareas para consultar las actividades guardadas.',
-            ),
-        ], refresh: reload);
-      });
+      if (data.partial)
+        const EmptyPanel(
+          'Las notas y avisos requieren conexión. Abre Tareas para consultar las actividades guardadas.',
+        ),
+    ], refresh: reload);
+  });
 }
 
 class StudentTasks extends StatefulWidget {
@@ -169,7 +214,6 @@ class _StudentTasksState extends State<StudentTasks> {
           const EmptyPanel('No hay tareas que coincidan con la consulta.'),
         for (final task in tasks)
           _taskCard(
-            context,
             task,
             DateTime.now(),
             actions: [
@@ -264,7 +308,7 @@ class StudentMaterial extends StatelessWidget {
     (context, data, reload) => PageBody([
       CacheStatusCard(data.$1, onRefresh: reload),
 
-      const ListTile(title: Text('Cursos matriculados')),
+      const SectionHeading('Cursos matriculados'),
 
       if (data.$1.items.isEmpty)
         const EmptyPanel('Aún no tienes cursos asignados.'),
@@ -272,10 +316,11 @@ class StudentMaterial extends StatelessWidget {
       for (final row in data.$1.items)
         RecordCard(
           assignmentName(row),
+          icon: Icons.menu_book_outlined,
           lines: ['Periodo: ${label(row, 'period')}'],
         ),
 
-      const ListTile(title: Text('Archivos del curso')),
+      const SectionHeading('Archivos del curso'),
 
       if (data.$1.fromCache)
         const EmptyPanel('Conéctate a Internet para consultar los materiales.')
@@ -283,27 +328,55 @@ class StudentMaterial extends StatelessWidget {
         if (data.$2.isEmpty)
           const EmptyPanel('Aún no hay materiales disponibles.'),
 
-        for (final row in data.$2)
-          RecordCard(
-            label(row, 'title'),
-            lines: [label(row, 'courseName'), label(row, 'fileName')],
-            actions: [
-              TextButton.icon(
-                onPressed: () => saveDownload(
-                  context,
-                  api,
-                  'student/materials/${row['id']}/download',
-                  label(row, 'fileName', 'material'),
-                ),
-                icon: const Icon(Icons.download),
-                label: const Text('Descargar'),
-              ),
-            ],
-          ),
+        ..._materialsByCourse(context, data.$2, api),
       ],
     ], refresh: reload),
   );
 }
+
+Iterable<Widget> _materialsByCourse(
+  BuildContext context,
+  List<Json> materials,
+  AcademicApi api,
+) sync* {
+  final groups = <String, List<Json>>{};
+  for (final material in materials) {
+    final course = label(material, 'courseName', 'Curso');
+    (groups[course] ??= []).add(material);
+  }
+  final courses = groups.keys.toList()..sort();
+  for (final course in courses) {
+    yield SectionHeading(course);
+    for (final material in groups[course]!) {
+      final name = label(material, 'fileName', 'material');
+      yield RecordCard(
+        label(material, 'title'),
+        icon: _fileIcon(name),
+        lines: [name],
+        actions: [
+          TextButton.icon(
+            onPressed: () => saveDownload(
+              context,
+              api,
+              'student/materials/${material['id']}/download',
+              name,
+            ),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Descargar'),
+          ),
+        ],
+      );
+    }
+  }
+}
+
+IconData _fileIcon(String name) => switch (name.split('.').last.toLowerCase()) {
+  'pdf' => Icons.picture_as_pdf_outlined,
+  'png' || 'jpg' || 'jpeg' || 'webp' => Icons.image_outlined,
+  'xls' || 'xlsx' || 'csv' => Icons.table_chart_outlined,
+  'ppt' || 'pptx' => Icons.slideshow_outlined,
+  _ => Icons.insert_drive_file_outlined,
+};
 
 class OfficialSchedule extends StatelessWidget {
   const OfficialSchedule(this.api, this.profile, {super.key});
@@ -318,7 +391,7 @@ class OfficialSchedule extends StatelessWidget {
       CacheStatusCard(result, onRefresh: reload),
       if (result.items.isEmpty)
         const EmptyPanel('Todavía no tienes clases programadas.'),
-      ...result.items.map(scheduleCard),
+      ...scheduleBlocks(result.items),
     ], refresh: reload),
   );
 }
@@ -374,11 +447,32 @@ const weekdays = [
   ('SUNDAY', 'Domingo'),
 ];
 
+Iterable<Widget> scheduleBlocks(List<Json> rows, {DateTime? today}) sync* {
+  for (final (day, label) in weekdays) {
+    if (today != null && weekdays[today.weekday - 1].$1 != day) continue;
+    final blocks = rows.where((row) => row['dayOfWeek'] == day).toList()
+      ..sort(
+        (a, b) => (a['startTime'] as String? ?? '').compareTo(
+          b['startTime'] as String? ?? '',
+        ),
+      );
+    if (blocks.isEmpty) continue;
+    yield SectionHeading(today == null ? label : 'Hoy · $label');
+    yield* blocks.map(scheduleCard);
+  }
+  if (today != null &&
+      rows.isNotEmpty &&
+      !rows.any((row) => row['dayOfWeek'] == weekdays[today.weekday - 1].$1)) {
+    yield const EmptyPanel('Hoy no tienes clases programadas.');
+  }
+}
+
 Widget scheduleCard(Json row, {List<Widget> actions = const []}) {
   final day = weekdays.where((d) => d.$1 == row['dayOfWeek']).firstOrNull?.$2;
 
   return RecordCard(
     label(row, 'courseName', 'Horario de clases'),
+    icon: Icons.schedule_outlined,
     lines: [
       '${day ?? label(row, 'dayOfWeek')} · '
           '${label(row, 'startTime')}–'
@@ -392,7 +486,6 @@ Widget scheduleCard(Json row, {List<Widget> actions = const []}) {
 }
 
 RecordCard _taskCard(
-  BuildContext context,
   StudentTask task,
   DateTime today, {
   List<Widget> actions = const [],
@@ -401,14 +494,21 @@ RecordCard _taskCard(
 
   return RecordCard(
     task.title,
+    icon: Icons.assignment_outlined,
+    status: StatusLabel(
+      state.label,
+      color: switch (state) {
+        TaskState.overdue => AppColors.red,
+        TaskState.submittedLate => AppColors.amber,
+        TaskState.submitted || TaskState.graded => AppColors.green,
+        _ => AppColors.blue,
+      },
+    ),
     lines: [
+      'Fecha límite · ${dayIso(task.dueDate)}',
       task.courseName,
       task.description,
-      'Entrega: ${dayIso(task.dueDate)} · ${state.label}',
     ],
-    color: state == TaskState.overdue
-        ? Theme.of(context).colorScheme.error
-        : null,
     actions: actions,
   );
 }

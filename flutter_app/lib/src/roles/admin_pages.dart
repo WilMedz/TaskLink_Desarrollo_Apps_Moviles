@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../design_system/app_theme.dart';
+import '../design_system/components.dart';
 import '../models.dart';
 import '../tasklink_api.dart';
 import 'student_pages.dart';
@@ -15,27 +17,56 @@ class AdminDashboard extends StatelessWidget {
   ) => DataPanel(() => api.get('admin/dashboard'), (context, data, reload) {
     final accounts = object(data['cuentasActivasPorRol']);
     return PageBody([
-      RecordCard(
-        'Cuentas activas',
-        lines: [
-          for (final role in AppRole.values)
-            '${role.label}: ${label(accounts, role.apiName, '0')}',
-        ],
+      const WorkspaceHeader(
+        'Administración',
+        subtitle: 'Institución Educativa Rey Josías',
+        icon: Icons.admin_panel_settings_outlined,
       ),
-      RecordCard(
-        'Organización académica',
-        lines: [
-          'Cursos: ${label(data, 'cursos')} · Secciones: ${label(data, 'secciones')}',
-          'Asignaciones: ${label(data, 'asignaciones')} · Matrículas: ${label(data, 'matriculas')}',
-        ],
+      const SectionHeading('Cuentas activas'),
+      MetricGrid([
+        for (final role in AppRole.values)
+          (role.label, label(accounts, role.apiName), Icons.people_outline),
+      ]),
+      const SectionHeading('Organización académica'),
+      MetricGrid([
+        ('Cursos', label(data, 'cursos'), Icons.menu_book_outlined),
+        ('Secciones', label(data, 'secciones'), Icons.groups_outlined),
+        (
+          'Asignaciones',
+          label(data, 'asignaciones'),
+          Icons.assignment_ind_outlined,
+        ),
+        ('Matrículas', label(data, 'matriculas'), Icons.how_to_reg_outlined),
+      ]),
+      const SectionHeading('Actividad académica'),
+      MetricGrid([
+        (
+          'Tareas publicadas',
+          label(data, 'tareasPublicadas'),
+          Icons.assignment_outlined,
+        ),
+        (
+          'Entregas registradas',
+          label(data, 'entregasRegistradas'),
+          Icons.upload_file_outlined,
+        ),
+        (
+          'Entregas calificadas',
+          label(data, 'entregasCalificadas'),
+          Icons.grading_outlined,
+        ),
+      ]),
+      const SectionHeading('Gestión'),
+      ActionRow(
+        'Usuarios',
+        icon: Icons.people_outline,
+        onTap: () => openScreen(context, 'Usuarios', AdminUsers(api)),
       ),
-      RecordCard(
-        'Actividad',
-        lines: [
-          'Tareas: ${label(data, 'tareasPublicadas')}',
-          'Entregas registradas: ${label(data, 'entregasRegistradas')}',
-          'Calificaciones: ${label(data, 'entregasCalificadas')}',
-        ],
+      ActionRow(
+        'Gestión académica',
+        icon: Icons.school_outlined,
+        onTap: () =>
+            openScreen(context, 'Gestión académica', AdminAcademic(api)),
       ),
       FilledButton.tonalIcon(
         onPressed: () => openScreen(
@@ -71,88 +102,99 @@ class AdminUsers extends StatelessWidget {
   const AdminUsers(this.api, {super.key});
   final AcademicApi api;
   @override
-  Widget build(
-    BuildContext context,
-  ) => PagePanel((page) => api.page('admin/accounts', page), (
-    accounts,
-    reload,
-  ) sync* {
-    yield FilledButton.icon(
-      onPressed: () => editRecord(
-        context,
-        'Crear cuenta',
-        [
-          const InputField('email', 'Correo', max: 254),
-          const InputField('displayName', 'Nombre completo'),
-          const InputField(
-            'password',
-            'Contraseña inicial (mín. 8 caracteres)',
-            secret: true,
-            max: 128,
-          ),
-          InputField('rol', 'Rol', options: _roles),
-        ],
-        (values, _) {
-          final email = values['email'] as String;
-          final password = values['password'] as String;
-          if (!email.contains('@') || password.length < 8) {
-            throw const TaskLinkException(
-              'Ingresa un correo válido y una contraseña de al menos 8 caracteres.',
-            );
-          }
-          return api.write('POST', 'admin/accounts', values);
-        },
-        reload: reload,
-        submit: 'Crear cuenta',
-      ),
-      icon: const Icon(Icons.person_add),
-      label: const Text('Crear cuenta'),
-    );
-    for (final account in accounts) {
-      yield RecordCard(
-        accountName(account),
-        lines: [
-          label(account, 'email', ''),
-          '${label(account, 'rol')} · ${account['active'] == true ? 'Activa' : 'Suspendida'}',
-        ],
-        actions: [
-          TextButton(
-            onPressed: () => editRecord(
-              context,
-              'Editar acceso',
-              [
-                InputField(
-                  'displayName',
-                  'Nombre completo',
-                  initial: account['displayName'],
-                  required: false,
-                ),
-                InputField(
-                  'rol',
-                  'Rol',
-                  options: _roles,
-                  initial: account['rol'],
-                ),
-                InputField(
-                  'active',
-                  'Estado',
-                  options: _accountStates,
-                  initial: account['active'],
-                ),
-              ],
-              (values, _) => api.write(
-                'PUT',
-                'admin/accounts/${pathValue(account['uid'])}',
-                values,
-              ),
-              reload: reload,
+  Widget build(BuildContext context) => PagePanel(
+    (page) => api.page('admin/accounts', page),
+    (accounts, reload) sync* {
+      yield FilledButton.icon(
+        onPressed: () => editRecord(
+          context,
+          'Crear cuenta',
+          [
+            const InputField('email', 'Correo', max: 254),
+            const InputField('displayName', 'Nombre completo'),
+            const InputField(
+              'password',
+              'Contraseña inicial (mín. 8 caracteres)',
+              secret: true,
+              max: 128,
             ),
-            child: const Text('Editar acceso'),
-          ),
-        ],
+            InputField('rol', 'Rol', options: _roles),
+          ],
+          (values, _) {
+            final email = values['email'] as String;
+            final password = values['password'] as String;
+            if (!email.contains('@') || password.length < 8) {
+              throw const TaskLinkException(
+                'Ingresa un correo válido y una contraseña de al menos 8 caracteres.',
+              );
+            }
+            return api.write('POST', 'admin/accounts', values);
+          },
+          reload: reload,
+          submit: 'Crear cuenta',
+        ),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Crear cuenta'),
       );
-    }
-  });
+      for (final account in accounts) {
+        yield RecordCard(
+          accountName(account),
+          icon: Icons.person_outline,
+          status: StatusLabel(
+            account['active'] == true ? 'Activa' : 'Suspendida',
+            color: account['active'] == true ? AppColors.green : AppColors.red,
+          ),
+          lines: [
+            label(account, 'email', ''),
+            _roles.where((role) => role.$1 == account['rol']).firstOrNull?.$2 ??
+                label(account, 'rol'),
+          ],
+          actions: [
+            TextButton(
+              onPressed: () => editRecord(
+                context,
+                'Editar acceso',
+                [
+                  InputField(
+                    'displayName',
+                    'Nombre completo',
+                    initial: account['displayName'],
+                    required: false,
+                  ),
+                  InputField(
+                    'rol',
+                    'Rol',
+                    options: _roles,
+                    initial: account['rol'],
+                  ),
+                  InputField(
+                    'active',
+                    'Estado',
+                    options: _accountStates,
+                    initial: account['active'],
+                  ),
+                ],
+                (values, _) => api.write(
+                  'PUT',
+                  'admin/accounts/${pathValue(account['uid'])}',
+                  values,
+                ),
+                reload: reload,
+              ),
+              child: const Text('Editar acceso'),
+            ),
+          ],
+        );
+      }
+    },
+    searchText: (account) => [
+      accountName(account),
+      label(account, 'email', ''),
+      _roles.where((role) => role.$1 == account['rol']).firstOrNull?.$2 ??
+          label(account, 'rol'),
+      account['active'] == true ? 'Activa' : 'Suspendida',
+    ].join(' '),
+  );
 }
 
 class AdminAcademic extends StatelessWidget {
@@ -160,6 +202,8 @@ class AdminAcademic extends StatelessWidget {
   final AcademicApi api;
   @override
   Widget build(BuildContext context) => PageBody([
+    const WorkspaceHeader('Gestión académica', icon: Icons.school_outlined),
+    const SectionHeading('Catálogo académico'),
     _link(context, 'Cursos', Icons.menu_book, _Catalog(api, sections: false)),
     _link(
       context,
@@ -167,6 +211,7 @@ class AdminAcademic extends StatelessWidget {
       Icons.groups_outlined,
       _Catalog(api, sections: true),
     ),
+    const SectionHeading('Organización y matrícula'),
     _link(
       context,
       'Asignaciones y horarios',
@@ -187,13 +232,10 @@ class AdminAcademic extends StatelessWidget {
     String title,
     IconData icon,
     Widget page,
-  ) => Card(
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openScreen(context, title, page),
-    ),
+  ) => ActionRow(
+    title,
+    icon: icon,
+    onTap: () => openScreen(context, title, page),
   );
 }
 
@@ -388,12 +430,14 @@ class _Schedule extends StatelessWidget {
         InputField(
           'startTime',
           'Hora de inicio · HH:MM',
+          time: true,
           initial: start.substring(0, 5),
           max: 5,
         ),
         InputField(
           'endTime',
           'Hora de término · HH:MM',
+          time: true,
           initial: end.substring(0, 5),
           max: 5,
         ),

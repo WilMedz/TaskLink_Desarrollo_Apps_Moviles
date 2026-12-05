@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../academic_api.dart';
 import '../academic_widgets.dart';
+import '../design_system/app_theme.dart';
+import '../design_system/components.dart';
 import '../local/academic_repository.dart';
 import '../models.dart';
 import '../tasklink_api.dart';
@@ -82,9 +84,10 @@ class _TeacherSectionState extends State<TeacherSection> {
 }
 
 class TeacherHome extends StatelessWidget {
-  const TeacherHome(this.api, this.profile, {super.key});
+  const TeacherHome(this.api, this.profile, {this.displayName, super.key});
   final AcademicApi api;
   final AccessProfile profile;
+  final String? displayName;
 
   @override
   Widget build(BuildContext context) => TeacherSection(
@@ -100,19 +103,64 @@ class TeacherHome extends StatelessWidget {
         final metrics = data.$1;
         final attendance = object(metrics['asistencia']);
         return PageBody([
-          RecordCard(
-            'Estadísticas de la sección',
-            lines: [
-              'Estudiantes activos: ${label(metrics, 'estudiantesActivos')}',
-              'Tareas publicadas: ${label(metrics, 'tareasPublicadas')}',
-              'Entregas: ${label(metrics, 'entregasRegistradas')} · Calificadas: ${label(metrics, 'entregasCalificadas')}',
-              'Promedio: ${label(metrics, 'promedio', 'Pendiente')}',
-              'Presentes: ${label(attendance, 'presentes')} · Tardanzas: ${label(attendance, 'tardanzas')}',
-              'Faltas: ${label(attendance, 'faltas')} · Justificadas: ${label(attendance, 'justificadas')}',
-              'Incidencias: ${label(metrics, 'incidencias')} · Materiales: ${label(metrics, 'materiales')}',
-            ],
+          WorkspaceHeader(
+            (displayName?.trim().isNotEmpty ?? false)
+                ? 'Hola, $displayName'
+                : assignmentName(assignment),
+            subtitle:
+                '${assignmentName(assignment)} · ${label(assignment, 'period')}',
+            icon: Icons.co_present_outlined,
           ),
-          const ListTile(title: Text('Justificaciones pendientes')),
+          const SectionHeading('Actividad de la sección'),
+          MetricGrid([
+            (
+              'Estudiantes activos',
+              label(metrics, 'estudiantesActivos'),
+              Icons.groups_outlined,
+            ),
+            (
+              'Tareas publicadas',
+              label(metrics, 'tareasPublicadas'),
+              Icons.assignment_outlined,
+            ),
+            (
+              'Entregas registradas',
+              label(metrics, 'entregasRegistradas'),
+              Icons.upload_file_outlined,
+            ),
+            (
+              'Entregas calificadas',
+              label(metrics, 'entregasCalificadas'),
+              Icons.grading_outlined,
+            ),
+            (
+              'Promedio',
+              label(metrics, 'promedio', 'Pendiente'),
+              Icons.insights_outlined,
+            ),
+            ('Materiales', label(metrics, 'materiales'), Icons.folder_outlined),
+          ]),
+          const SectionHeading('Asistencia y convivencia'),
+          MetricGrid([
+            (
+              'Presentes',
+              label(attendance, 'presentes'),
+              Icons.check_circle_outline,
+            ),
+            (
+              'Tardanzas',
+              label(attendance, 'tardanzas'),
+              Icons.schedule_outlined,
+            ),
+            ('Faltas', label(attendance, 'faltas'), Icons.event_busy_outlined),
+            (
+              'Justificadas',
+              label(attendance, 'justificadas'),
+              Icons.verified_outlined,
+            ),
+            ('Incidencias', label(metrics, 'incidencias'), Icons.flag_outlined),
+          ]),
+          const SectionHeading('Justificaciones pendientes'),
           if (data.$2.isEmpty)
             const EmptyPanel(
               'No hay justificaciones pendientes en esta sección.',
@@ -120,7 +168,7 @@ class TeacherHome extends StatelessWidget {
           ...data.$2.map(
             (row) => _evidenceCard(context, api, path, row, reload),
           ),
-          const ListTile(title: Text('Avisos')),
+          const SectionHeading('Avisos'),
           if (data.$3.isEmpty) const EmptyPanel('Aún no tienes avisos.'),
           ...data.$3.map(
             (row) => RecordCard(
@@ -185,10 +233,12 @@ class TeacherCourses extends StatelessWidget {
     profile,
     (assignment, path) => Builder(
       builder: (context) => PageBody([
-        ListTile(
-          title: Text(assignmentName(assignment)),
-          subtitle: Text('Periodo: ${label(assignment, 'period')}'),
+        WorkspaceHeader(
+          assignmentName(assignment),
+          subtitle: 'Periodo ${label(assignment, 'period')}',
+          icon: Icons.menu_book_outlined,
         ),
+        const SectionHeading('Herramientas del curso'),
         _courseLink(
           context,
           'Tareas y calificaciones',
@@ -216,13 +266,10 @@ class TeacherCourses extends StatelessWidget {
     String title,
     IconData icon,
     Widget screen,
-  ) => Card(
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openScreen(context, title, screen),
-    ),
+  ) => ActionRow(
+    title,
+    icon: icon,
+    onTap: () => openScreen(context, title, screen),
   );
 }
 
@@ -515,9 +562,9 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
       OutlinedButton.icon(
         onPressed: _chooseDate,
         icon: const Icon(Icons.event),
-        label: Text(dayIso(_date)),
+        label: Text('Fecha de asistencia · ${dayIso(_date)}'),
       ),
-      const ListTile(title: Text('Pasar lista')),
+      const SectionHeading('Pasar lista'),
       if (data.$1.isEmpty) const EmptyPanel('No hay estudiantes matriculados.'),
       for (final student in data.$1)
         _attendanceCard(
@@ -528,7 +575,7 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
               .firstOrNull,
           reload,
         ),
-      const ListTile(title: Text('Incidencias')),
+      const SectionHeading('Incidencias'),
       if (data.$1.isNotEmpty)
         OutlinedButton(
           onPressed: () => _incidentForm(context, data.$1, null, reload),
@@ -562,7 +609,7 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
             ),
           ],
         ),
-      const ListTile(title: Text('Justificaciones pendientes')),
+      const SectionHeading('Justificaciones pendientes'),
       if (data.$4.isEmpty) const EmptyPanel('No hay evidencias por revisar.'),
       ...data.$4.map(
         (row) => _evidenceCard(context, widget.api, widget.path, row, reload),
@@ -580,7 +627,22 @@ class _DailyAttendanceState extends State<_DailyAttendance> {
     final uid = student['studentUid'];
     return RecordCard(
       accountName(student),
-      lines: [record == null ? 'Sin registrar' : label(record, 'status')],
+      icon: Icons.person_outline,
+      status: StatusLabel(
+        switch (record?['status']) {
+          'PRESENTE' => 'Presente',
+          'TARDANZA' => 'Tardanza',
+          'FALTA' => 'Falta',
+          'JUSTIFICADA' => 'Justificada',
+          _ => 'Sin registrar',
+        },
+        color: switch (record?['status']) {
+          'PRESENTE' || 'JUSTIFICADA' => AppColors.green,
+          'TARDANZA' => AppColors.amber,
+          'FALTA' => AppColors.red,
+          _ => AppColors.muted,
+        },
+      ),
       actions: [
         TextButton(
           onPressed: () => editRecord(
